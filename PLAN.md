@@ -12,21 +12,37 @@ Find people to travel with. Someone posts a trip, interested travellers apply, t
 | Thing | Value |
 |---|---|
 | Herd bin | `C:\Users\bepar\.config\herd\bin` |
-| Default PHP | 8.4.25 (`php.bat`) — `php82`, `php83` also available |
+| Herd | 1.30.0, **free edition** — `services` (MySQL, Postgres, Redis) need Herd Pro |
+| CLI PHP | 8.4.25 (`php.bat`) — `php82`, `php83` also available |
+| Site PHP | **8.4, isolated to this site** (`herd isolate 8.4`) — Herd's default is 8.2, which Laravel 13's vendor platform check rejects |
 | Composer | `composer.bat` in the same folder |
 | Node / npm | v22.21.1 / 10.9.4 |
+| Laravel | 13.10.1 skeleton, framework 13.31.0 |
+| Breeze | v2.4.2 — resolves cleanly against Laravel 13 |
 
-`php` and `composer` are **not** on the shell PATH by default. Every phase below assumes Herd's bin folder has been added to PATH for the session (Phase 1 does this).
+`php` and `composer` are **not** on the shell PATH by default. Every phase below assumes Herd's bin folder has been added to PATH for the session:
+
+```powershell
+$env:Path = "$env:USERPROFILE\.config\herd\bin;$env:Path"
+```
 
 ## Open decisions
 
-- [ ] **Database** — MySQL (Herd ships one) or SQLite (single file, zero setup)
+- [x] **Database** — MySQL chosen, but **not installed on this machine** (see below). Running on SQLite until one exists.
 - [ ] **Cover image upload** — in v1 or later?
 - [ ] **Ratings after a trip** — in v1 or later?
 - [ ] **Report & block** — in v1 or later?
 - [ ] **Email verification** — in v1 or later?
 
-Until answered, the plan below assumes **MySQL** and **cover image upload in v1**; ratings, report/block and email verification are treated as post-v1.
+Until answered, the plan below assumes **cover image upload in v1**; ratings, report/block and email verification are treated as post-v1.
+
+### The MySQL situation
+
+There is no MySQL server on this machine: nothing listening on 3306, no MySQL or MariaDB service, no XAMPP/Laragon/WAMP install, and Herd's database services are gated behind Herd Pro. The `phpmyadmin.test` site is registered but has no server behind it.
+
+The app currently runs on **SQLite** (`database/database.sqlite`), which Laravel 13 sets up by default. Everything in this plan works unchanged on it.
+
+Switching to MySQL later costs a `.env` change plus `php artisan migrate:fresh`. Nothing in the schema below is SQLite-specific, and migrations will be kept portable so the switch stays cheap.
 
 ## Phase map
 
@@ -43,36 +59,51 @@ Until answered, the plan below assumes **MySQL** and **cover image upload in v1*
 
 ---
 
-# Phase 1 — Scaffold
+# Phase 1 — Scaffold ✅ DONE
 
 **Goal:** an empty but running Laravel + Inertia + Vue app on tourmate.test.
 
 ### Tasks
 
-- [ ] Add Herd's bin to the session PATH: `$env:Path = "$env:USERPROFILE\.config\herd\bin;$env:Path"`
-- [ ] Verify `php -v` and `composer -V` both respond
-- [ ] `composer create-project laravel/laravel .` inside `E:\my\tourmate` (pins the current Laravel version)
-- [ ] `composer require laravel/breeze --dev`
-- [ ] `php artisan breeze:install vue` — Vue + Inertia stack
-- [ ] `npm install && npm run dev`
-- [ ] Create the database and point `.env` at it (`DB_DATABASE=tourmate`)
-- [ ] `php artisan migrate`
-- [ ] Register the site with Herd so `tourmate.test` resolves to this folder
-- [ ] `git init`, first commit
+- [x] Add Herd's bin to the session PATH
+- [x] Verify `php -v` and `composer -V` both respond
+- [x] `composer create-project laravel/laravel .` → Laravel 13.10.1
+- [x] `composer require laravel/breeze --dev` → v2.4.2
+- [x] `php artisan breeze:install vue` — Vue + Inertia stack
+- [x] `npm install && npm run build`
+- [x] Database connected and migrated (SQLite for now — see the MySQL note above)
+- [x] `herd link tourmate` + `herd isolate 8.4`
+- [x] `git init`, first commit
+
+### Two things that needed fixing
+
+**1. Breeze imports a file Laravel 13 no longer ships.** `resources/js/app.js` starts with `import './bootstrap'`, but Laravel 13 dropped `resources/js/bootstrap.js`. The Vite build failed with `UNRESOLVED_IMPORT`. Fixed by recreating the file with the axios setup and adding `axios` to devDependencies:
+
+```js
+import axios from 'axios';
+window.axios = axios;
+window.axios.defaults.headers.common['X-Requested-With'] = 'XMLHttpRequest';
+```
+
+Also removed the now-unused `@tailwindcss/vite` dependency — Breeze scaffolds a Tailwind 3 setup (`tailwind.config.js` + `postcss.config.js` + `@tailwind` directives), so the v4 Vite plugin was dead weight.
+
+**2. Herd served the site with PHP 8.2.** Every other site on this machine runs 8.2, and that is Herd's default, but Laravel 13's `vendor/composer/platform_check.php` requires >= 8.4.1 — so the site returned a 500 before any Laravel code ran. Fixed with `herd isolate 8.4`, which applies to this site only and leaves the others alone.
 
 ### Files that matter after this phase
 
 ```
 app/Models/User.php
 routes/web.php · routes/auth.php
-resources/js/app.js · resources/js/Pages/ · resources/js/Layouts/
+resources/js/app.js · resources/js/bootstrap.js
+resources/js/Pages/ · resources/js/Layouts/ · resources/js/Components/
 database/migrations/
 .env
 ```
 
-### Done when
+### Done when — verified
 
-tourmate.test loads, register and login work, `/dashboard` renders behind auth.
+- http://tourmate.test returns **HTTP 200**, Inertia mounted (`data-page` present), Vite assets linked
+- `php artisan test` → **25 passed, 61 assertions** — registration, login, logout, password reset, password confirmation, email verification and profile update all covered
 
 ---
 
