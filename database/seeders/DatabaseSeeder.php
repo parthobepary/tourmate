@@ -15,11 +15,22 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        // User::factory(10)->create();
+        // Two accounts so there is always someone to test against: one plans
+        // trips, the other applies to join them. Password for both: "password".
+        User::factory()->create([
+            'name' => 'Rafi Ahmed',
+            'email' => 'rafi@tourmate.test',
+            'city' => 'Dhaka',
+            'gender' => 'male',
+            'bio' => 'Weekend traveller, mostly hill tracks. Happy to sort out bus bookings.',
+        ]);
 
         User::factory()->create([
-            'name' => 'Test User',
-            'email' => 'test@example.com',
+            'name' => 'Nabila Rahman',
+            'email' => 'nabila@tourmate.test',
+            'city' => 'Chattogram',
+            'gender' => 'female',
+            'bio' => 'Photographer. Looking for groups heading to Saint Martin\'s and Sreemangal.',
         ]);
     }
 }

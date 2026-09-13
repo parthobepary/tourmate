@@ -30,6 +30,13 @@ class UserFactory extends Factory
             'email_verified_at' => now(),
             'password' => static::$password ??= Hash::make('password'),
             'remember_token' => Str::random(10),
+            'avatar' => null,
+            'bio' => fake()->sentences(2, true),
+            'phone' => '01'.fake()->numerify('#########'),
+            'gender' => fake()->randomElement(User::GENDERS),
+            'city' => fake()->randomElement([
+                'Dhaka', 'Chattogram', 'Sylhet', 'Khulna', 'Rajshahi', 'Barishal',
+            ]),
         ];
     }
 

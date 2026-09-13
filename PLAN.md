@@ -107,23 +107,53 @@ database/migrations/
 
 ---
 
-# Phase 2 — Accounts & profiles
+# Phase 2 — Accounts & profiles ✅ DONE
 
 **Goal:** a user is a person you can look up, not just an email address.
 
 ### Tasks
 
-- [ ] Migration adding to `users`: `avatar`, `bio`, `phone`, `gender`, `city`
-- [ ] Add them to `User::$fillable`; add an `avatar_url` accessor with an initial-letter fallback
-- [ ] `php artisan storage:link` for uploaded avatars
-- [ ] Extend the Breeze profile edit page with the new fields + avatar upload
-- [ ] Avatar validation: image, max 2MB, resized to 400×400 on upload
-- [ ] Public profile page `GET /profile/{user}` — name, city, bio, joined date, trips (empty for now)
-- [ ] Seed two test users so there is always someone to test against
+- [x] Migration adding to `users`: `avatar`, `bio`, `phone`, `gender`, `city`
+- [x] Added to the `#[Fillable]` attribute; `avatar_url` and `initials` accessors, both appended to JSON
+- [x] `php artisan storage:link` — verified it actually serves files over HTTP
+- [x] Profile edit page extended with photo, city, phone, gender and bio
+- [x] Avatar validation: image, jpg/png/webp, max 2MB, square-cropped to 400×400
+- [x] Public profile page `GET /profile/{user}` — name, city, bio, joined date, trips (empty until Phase 3)
+- [x] Seeded two test users
 
-### Done when
+### What got built
 
-Two accounts exist, each can edit their own profile and open the other's public profile. Nobody can edit a profile that isn't theirs.
+| File | Role |
+|---|---|
+| `app/Actions/StoreAvatar.php` | Crops to 400×400, encodes JPEG q85, deletes the previous file |
+| `app/Models/User.php` | `GENDERS` const, `avatar_url` + `initials` accessors |
+| `app/Http/Controllers/ProfileController.php` | `update()` handles upload/removal; new `show()` for public profiles |
+| `resources/js/Components/UserAvatar.vue` | Avatar with an initials fallback, four sizes |
+| `resources/js/Pages/Profile/Show.vue` | Public profile, works logged in or out |
+
+### Notes for later
+
+**Intervention Image 4.3 is not the API most examples show.** There is no `read()` and no `toJpeg()`. It is:
+
+```php
+(new ImageManager(new Driver()))
+    ->decodePath($file->getPathname())
+    ->cover(400, 400)
+    ->encode(new JpegEncoder(quality: 85));
+```
+
+**File uploads cannot go over PATCH.** The profile form posts with `_method: 'patch'` instead, which is why `useForm` carries that key.
+
+**Seeded accounts** — password `password` for both:
+
+- `rafi@tourmate.test` — Rafi Ahmed, Dhaka
+- `nabila@tourmate.test` — Nabila Rahman, Chattogram
+
+### Done when — verified
+
+- `php artisan test` → **36 passed, 117 assertions** (25 from Breeze + 11 new)
+- New tests cover: field updates, gender whitelist, 400×400 crop, old avatar deleted on replace, avatar removal, oversized upload rejected, avatar deleted with the account, public profile visible to guests, **email and phone never rendered on a public profile**, own-profile flag, initials fallback
+- Live: `/profile/1` and `/profile/2` return 200 with the right names, `/profile/999` returns 404
 
 ---
 
