@@ -28,7 +28,7 @@ $env:Path = "$env:USERPROFILE\.config\herd\bin;$env:Path"
 
 ## Open decisions
 
-- [x] **Database** — MySQL chosen, but **not installed on this machine** (see below). Running on SQLite until one exists.
+- [x] **Database** — **SQLite for now**, MySQL later. MySQL was the preference but no server exists on this machine (see below); decision taken to keep building rather than detour into an install.
 - [ ] **Cover image upload** — in v1 or later?
 - [ ] **Ratings after a trip** — in v1 or later?
 - [ ] **Report & block** — in v1 or later?
