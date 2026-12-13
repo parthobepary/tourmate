@@ -18,6 +18,7 @@ Built with Laravel 13, Inertia, Vue 3 and Tailwind, with Laravel Reverb for real
 | 8 | Polish | ✅ done |
 | 9 | Design system & full redesign | ✅ done |
 | 10 | Social trips, group planning, bus services & AI | ✅ done |
+| 11 | The inbox, in colour | ✅ done |
 
 The full spec, schema and phase-by-phase task lists live in [PLAN.md](PLAN.md).
 
@@ -32,6 +33,8 @@ The full spec, schema and phase-by-phase task lists live in [PLAN.md](PLAN.md).
 **The panel keeps your own bookings.** No e-ticket is generated — there is no payment gateway and no operator partnership, so the app records the intent, links to the operator and lets you paste your own confirmation code.
 
 **Chat carries posts too.** A message can have photos and a poll ("who is bringing the tent?"), and polls are claimed live.
+
+**The inbox is a full-page, colourful Messenger.** The room list fills the width instead of sitting in a narrow column, every conversation gets its own colour — a coloured avatar, a coloured stripe down the edge of its row, a coloured pill — and a sticky panel down the right carries the open room, the unread count and a colour-dot index of everything else. The colour is derived from the room id, so a room keeps it on every device and every visit, and it is never stored.
 
 **The phone has its own shell.** Four destinations — Trips, Chat, Buses, Panel — in a bar at the bottom, rather than behind a hamburger. The bar is a flex sibling of the page content, never a fixed overlay, so it never covers the chat composer.
 
@@ -51,9 +54,13 @@ One light theme, driven by a token layer rather than colour literals at every ca
 | `line` | `#E7E5E4` | Hairline borders |
 | `ink` | `#1C1917` | Primary text |
 
+Alongside the brand there is an **avatar palette** of eight scales — `sky`, `violet`, `emerald`, `amber`, `rose`, `teal`, `indigo`, `pink`. Each carries a `100` (the soft tint), a `200` and a `400` (the wash and the bloom behind the panel), a `500` (the vivid fill) and a `600` (the text colour). They sit behind white initials, so the text is always on a strong background.
+
 The tokens live in `tailwind.config.js` and `resources/css/app.css`. Shared classes (`.card`, `.btn-primary`, `.input`, `.pill`, `.empty-state`) are defined once in `app.css` and used everywhere.
 
-**The brand scale is complete on purpose.** Tailwind drops a class whose colour key does not exist, silently, so a three-stop palette would let `hover:bg-brand-700` vanish without a warning.
+**A colour scale is written out in full on purpose.** `theme.extend.colors` *merges* with Tailwind's own palette, so a missing key does not fail — it falls through to Tailwind's shade of that name, which is a different colour. The brand scale runs 50–900 and each avatar scale carries its five stops, so `bg-brand-700` and `from-sky-200` are the colours this file means them to be.
+
+**A class named only in a `.js` file is dropped.** Tailwind scans the source for *whole* class names, so a colour map written out in a composable produces no CSS unless the content glob covers `.js`. The glob in `tailwind.config.js` lists `./resources/js/**/*.js` for exactly this reason — the palette lives in `resources/js/Composables/avatarColors.js`. A class assembled from a string at runtime (`` `ring-${name}-100` ``) is never emitted either, so every class in the palette is written out in full.
 
 The brand mark is a compass rose (`ApplicationLogo.vue`), used on its own in the nav, with the wordmark beside it in `AppLogo.vue`, and as `public/favicon.svg`.
 
@@ -223,3 +230,7 @@ php artisan test
 - **A secure page refuses an insecure websocket.** A `ws://` socket on `https://tourmate.test` is blocked as mixed content, and the block is silent — Echo still subscribes to the channels, but no socket is ever opened, so the pages just stop updating. The socket has to reach Reverb through a hostname with a certificate the browser trusts.
 - **`herd secure` on a proxy site replaces the proxy.** The proxy is written from a stub with `proxy_pass`; securing it afterwards rewrites the file from the ordinary site stub, which has no `proxy_pass` and answers the handshake with a 404. `herd proxy --secure <domain> <url>` does both in one step.
 - **A quoted env value is not the value.** `REVERB_SCHEME="http"` reaches JavaScript with its quotes, and `'"http"' === 'https'` is false for the wrong reason — the comparison has to strip them first.
+- **Tailwind only emits a class it can find as a whole word in a scanned file.** The content glob covered `resources/js/**/*.vue` but not `*.js`, so every colour in `avatarColors.js` was dropped and the avatars rendered as empty circles — with no error anywhere. The glob now covers `./resources/js/**/*.js`.
+- **A class assembled at runtime is never emitted.** `` `ring-${name}-100` `` scans as fragments, not as a class name, so it produces no CSS. The palette writes every class out in full instead.
+- **A sticky panel is measured from the top of the page, not the viewport.** The chat sidebar sits below the nav and the page header, so `lg:h-screen` made it 176px taller than the space it had and pushed its footer off the screen. It is sized `lg:h-[calc(100vh-11rem)]` instead, and the header row is `shrink-0` so the footer stays put.
+- **A function in a template must be called.** `{{ roomSubtitle }}` renders the function's own source; `{{ roomSubtitle(room) }}` renders what it returns.

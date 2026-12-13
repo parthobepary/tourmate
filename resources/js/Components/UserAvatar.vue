@@ -5,7 +5,14 @@ const props = defineProps({
     url: { type: String, default: null },
     initials: { type: String, default: '?' },
     name: { type: String, default: '' },
-    size: { type: String, default: 'md' }, // sm | md | lg | xl
+    size: { type: String, default: 'md' }, // sm | md | lg | xl | inbox
+    // The colour of the fallback avatar. Without one the avatar uses the
+    // muted brand tint; with one it uses the vivid palette, the way
+    // Facebook colours a conversation that has no photo.
+    tone: {
+        type: Object,
+        default: null,
+    },
 });
 
 const sizeClasses = {
@@ -19,13 +26,24 @@ const sizeClasses = {
 };
 
 const classes = computed(() => sizeClasses[props.size] ?? sizeClasses.md);
+
+// A coloured avatar puts white initials on a strong background, so the
+// text colour comes with it rather than being chosen at the call site.
+const toneClasses = computed(() => {
+    if (! props.tone) {
+        return 'bg-brand-50 text-brand-700 ring-brand-100';
+    }
+
+    return [props.tone.bg, props.tone.text, props.tone.ring].join(' ');
+});
 </script>
 
 <template>
     <span
         :class="[
             classes,
-            'inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-brand-50 font-semibold uppercase tracking-wide text-brand-700 ring-1 ring-inset ring-brand-100',
+            'inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full font-semibold uppercase tracking-wide ring-1 ring-inset',
+            toneClasses,
         ]"
     >
         <img

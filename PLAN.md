@@ -56,6 +56,7 @@ Switching to MySQL later costs a `.env` change plus `php artisan migrate:fresh`.
 | 8 | Polish ✅ | It survives someone else using it without explanation |
 | 9 | Design system ✅ | One light theme, no grey or indigo residue |
 | 10 | Social trips, buses & AI ✅ | A trip is a living plan the group works on together |
+| 11 | The inbox, in colour ✅ | The chat page is full-page, colourful and Messenger-shaped |
 
 ---
 
@@ -601,7 +602,7 @@ Every colour was a literal Tailwind utility at the call site, and there were **t
 
 ### What was built
 
-- **A token layer** — a complete `brand` 50–900 scale plus `surface`, `line`, `ink`, `danger` and `success` in `tailwind.config.js`, and the same values as CSS variables in `app.css`. The scale is complete on purpose: Tailwind drops a class whose colour key does not exist, silently.
+- **A token layer** — a complete `brand` 50–900 scale plus `surface`, `line`, `ink`, `danger` and `success` in `tailwind.config.js`, and the same values as CSS variables in `app.css`. The scale is complete on purpose: `theme.extend.colors` merges with Tailwind's own palette, so a missing key falls through to Tailwind's shade of that name rather than failing loudly.
 - **Shared component classes** — `.card`, `.btn-primary`, `.btn-secondary`, `.btn-ghost`, `.btn-danger`, `.input`, `.label`, `.hint`, `.pill`, `.page-title`, `.section-title`, `.link-brand`, `.row`, `.empty-state` — defined once and used everywhere.
 - **A brand mark** — a compass rose replaces the Laravel flame, with the wordmark beside it in the nav and as `public/favicon.svg`.
 - **A split auth layout** — a brand panel on the left, the form on the right, collapsing to one column on a phone. Login finally has a real `<h1>`.
@@ -737,6 +738,33 @@ A trip is posted with photos, a checklist, an itinerary, places and tasks. A fri
   - the tab bar is `position: static` — a flex sibling of `<main>`, never a fixed overlay
   - on `/tours/create` the action bar is `position: sticky` at the viewport bottom with the submit button visible
 - A screenshot pass at both widths: the composer reads as a social post with a chip row, the trip page reads as a plan, the bus page is legible.
+
+---
+
+# Phase 11 — The inbox, in colour ✅ DONE
+
+**Goal:** *"design update koro. colorfull koro. desgin valo hoy nai. full page. make as like facebook"* — the chat page was still a narrow `max-w-3xl` column of white cards on a grey page. It had to become a **full-page, colourful, Messenger-shaped inbox**.
+
+### What was built
+
+- **A full-width two-column layout.** The room list fills the column it is given rather than sitting in a narrow strip of whitespace, and a sticky panel down the right carries the open room, the unread count and a colour-dot index of every other conversation. On a phone the panel is hidden and the list is the whole page.
+- **A colour per room.** Eight scales — `sky`, `violet`, `emerald`, `amber`, `rose`, `teal`, `indigo`, `pink` — each with a `100` soft tint, a `200` wash tint, a `400` bloom, a `500` vivid fill and a `600` text colour. A room's colour is derived from **its id**, so it is the same on every device and every visit and is never stored.
+- **The colour carried through the row.** A coloured avatar, a coloured stripe down the edge of the row, a coloured type pill, and a warm tint on the row that has unread messages.
+- **A colourful panel.** The panel is washed in the open room's own colour — a gradient from its `200` tint with two blurred blooms of its `400` — so it changes with the room being read. It carries the greeting, the two stat tiles (the unread one turns solid brand orange), the last message, the trip link, the colour-dot index and two action cards pinned to the bottom.
+- **`UserAvatar` gained a `tone` prop.** Without one it keeps the muted brand tint; with one it takes the vivid fill and white initials, the way Facebook colours a conversation that has no photo.
+
+### Things that needed fixing
+
+- **Tailwind only emits a class it can find as a whole word in a scanned file.** The content glob covered `resources/js/**/*.vue` but **not `*.js`**, so every colour in `avatarColors.js` was dropped and the avatars rendered as empty circles — with no error anywhere, on any page. The glob now covers `./resources/js/**/*.js`.
+- **A class assembled at runtime is never emitted.** `` `ring-${name}-100` `` scans as fragments, not as a class name, so it produces no CSS however often the palette is used. Every class in the palette is written out in full instead.
+- **A sticky panel is measured from the top of the page, not the viewport.** The panel sits below the nav and the page header, so `lg:h-screen` made it 176px taller than the space it had and pushed its footer off the screen. It is sized `lg:h-[calc(100vh-11rem)]` instead, with the footer `shrink-0` so it stays put and the middle scrolls.
+- **A function in a template must be called.** `{{ roomSubtitle }}` rendered the function's own source into the panel. `{{ roomSubtitle(room) }}` renders what it returns.
+- **The panel had more content than height.** The greeting, two stat tiles, the last message, the trip link, the room index and two action cards do not fit in 724px. The index started as a vertical list and was reduced to a single row of coloured dots — one row instead of nine, and more like a Facebook sidebar.
+- **`theme.extend.colors` merges with Tailwind's own palette, it does not replace it.** A palette scale missing its `200` or `400` stop does not fail — the class falls through to Tailwind's shade of that name, which is a *different colour*. The eight scales now carry all five stops, so the wash and the bloom are the palette's own.
+
+### Done when
+
+`npm run build` exits 0, `php artisan test` stays at **288 passed / 2141 assertions**, the Playwright sweep reports **0 issues** across every route at 390×844 and 1280×900, and the live-update journey still works: a message posted in one browser updates the inbox preview and the unread badge in another with no reload.
 
 ---
 
