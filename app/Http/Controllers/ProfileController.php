@@ -59,19 +59,21 @@ class ProfileController extends Controller
      */
     public function show(User $user): Response
     {
+        $trips = $user->tourPlans()
+            ->open()
+            ->forListing()
+            ->limit(12)
+            ->get();
+
         return Inertia::render('Profile/Show', [
             'profile' => [
-                'id' => $user->id,
-                'name' => $user->name,
+                ...$user->toSummaryArray(),
                 'bio' => $user->bio,
                 'city' => $user->city,
-                'avatar_url' => $user->avatar_url,
-                'initials' => $user->initials,
                 'joined_at' => $user->created_at?->toDateString(),
                 'is_own_profile' => $user->is(request()->user()),
             ],
-            // Trips land here in Phase 3, once tour plans exist.
-            'trips' => [],
+            'trips' => $trips,
         ]);
     }
 

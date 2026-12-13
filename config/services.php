@@ -35,4 +35,20 @@ return [
         ],
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Anthropic
+    |--------------------------------------------------------------------------
+    |
+    | The key is optional. Without it the bus catalogue works exactly as
+    | before and the AI panel is simply hidden.
+    |
+    */
+
+    'anthropic' => [
+        'key' => env('ANTHROPIC_API_KEY'),
+        'model' => env('ANTHROPIC_MODEL', 'claude-sonnet-5-5'),
+        'version' => env('ANTHROPIC_VERSION', '2026-10-21'),
+    ],
+
 ];

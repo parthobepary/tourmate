@@ -8,6 +8,8 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Facades\Storage;
@@ -32,6 +34,38 @@ class User extends Authenticatable
      * @var list<string>
      */
     protected $appends = ['avatar_url', 'initials'];
+
+    /**
+     * The trips this user has posted.
+     *
+     * @return HasMany<TourPlan, $this>
+     */
+    public function tourPlans(): HasMany
+    {
+        return $this->hasMany(TourPlan::class);
+    }
+
+    /**
+     * The trips this user helps plan, but does not own.
+     *
+     * @return BelongsToMany<TourPlan, $this>
+     */
+    public function coPlannedTours(): BelongsToMany
+    {
+        return $this->belongsToMany(TourPlan::class, 'trip_planners')
+            ->withPivot('role')
+            ->withTimestamps();
+    }
+
+    /**
+     * The bus bookings this person is keeping track of.
+     *
+     * @return HasMany<BusBooking, $this>
+     */
+    public function busBookings(): HasMany
+    {
+        return $this->hasMany(BusBooking::class);
+    }
 
     /**
      * Get the attributes that should be cast.
@@ -63,14 +97,27 @@ class User extends Authenticatable
     protected function initials(): Attribute
     {
         return Attribute::get(function (): string {
-            $words = preg_split('/\s+/', trim((string) $this->name), -1, PREG_SPLIT_NO_EMPTY) ?: [];
-
-            $initials = collect($words)
-                ->take(2)
-                ->map(fn (string $word): string => Str::upper(Str::substr($word, 0, 1)))
-                ->implode('');
+            // Str::initials() takes the first letter of every word, but the
+            // avatar only has room for two.
+            $initials = Str::upper(Str::limit(Str::initials((string) $this->name), 2, ''));
 
             return $initials !== '' ? $initials : '?';
         });
+    }
+
+    /**
+     * This person, as the front end needs them: enough to draw an avatar
+     * and put a name on it.
+     *
+     * @return array<string, mixed>
+     */
+    public function toSummaryArray(): array
+    {
+        return [
+            'id' => $this->id,
+            'name' => $this->name,
+            'avatar_url' => $this->avatar_url,
+            'initials' => $this->initials,
+        ];
     }
 }

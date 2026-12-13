@@ -13,6 +13,9 @@ const sizeClasses = {
     md: 'h-10 w-10 text-sm',
     lg: 'h-16 w-16 text-lg',
     xl: 'h-28 w-28 text-3xl',
+    // A row in the inbox. It sits between the medium and the large, so
+    // the name beside it still has the room to breathe.
+    inbox: 'h-12 w-12 text-sm',
 };
 
 const classes = computed(() => sizeClasses[props.size] ?? sizeClasses.md);
@@ -22,7 +25,7 @@ const classes = computed(() => sizeClasses[props.size] ?? sizeClasses.md);
     <span
         :class="[
             classes,
-            'inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-gray-200 font-semibold uppercase tracking-wide text-gray-600',
+            'inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-brand-50 font-semibold uppercase tracking-wide text-brand-700 ring-1 ring-inset ring-brand-100',
         ]"
     >
         <img

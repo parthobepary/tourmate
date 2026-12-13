@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\TourPlan;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -219,5 +220,40 @@ class UserProfileTest extends TestCase
 
         $this->assertSame('RA', $user->initials);
         $this->assertNull($user->avatar_url);
+    }
+
+    public function test_the_public_profile_lists_the_users_open_trips(): void
+    {
+        $user = User::factory()->create();
+
+        $open = TourPlan::factory()->create([
+            'user_id' => $user->id,
+            'title' => 'Sajek Hill Trek',
+        ]);
+
+        // A closed trip and someone else's trip must not show up here.
+        TourPlan::factory()->closed()->create([
+            'user_id' => $user->id,
+            'title' => 'Closed trip',
+        ]);
+
+        TourPlan::factory()->create(['title' => 'Someone else\'s trip']);
+
+        $this->get("/profile/{$user->id}")
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->has('trips', 1)
+                ->where('trips.0.id', $open->id)
+                ->where('trips.0.title', 'Sajek Hill Trek')
+            );
+    }
+
+    public function test_the_public_profile_lists_no_trips_for_a_new_user(): void
+    {
+        $user = User::factory()->create();
+
+        $this->get("/profile/{$user->id}")
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page->has('trips', 0));
     }
 }

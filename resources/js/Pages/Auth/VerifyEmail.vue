@@ -22,17 +22,14 @@ const verificationLinkSent = computed(
 </script>
 
 <template>
-    <GuestLayout>
+    <GuestLayout
+        title="Verify your email"
+        subtitle="Click the link we just emailed you so we can confirm your address."
+    >
         <Head title="Email Verification" />
 
-        <div class="mb-4 text-sm text-gray-600">
-            Thanks for signing up! Before getting started, could you verify your
-            email address by clicking on the link we just emailed to you? If you
-            didn't receive the email, we will gladly send you another.
-        </div>
-
         <div
-            class="mb-4 text-sm font-medium text-green-600"
+            class="mb-5 text-sm font-medium text-success-600"
             v-if="verificationLinkSent"
         >
             A new verification link has been sent to the email address you
@@ -40,22 +37,24 @@ const verificationLinkSent = computed(
         </div>
 
         <form @submit.prevent="submit">
-            <div class="mt-4 flex items-center justify-between">
-                <PrimaryButton
-                    :class="{ 'opacity-25': form.processing }"
-                    :disabled="form.processing"
-                >
-                    Resend Verification Email
-                </PrimaryButton>
-
-                <Link
-                    :href="route('logout')"
-                    method="post"
-                    as="button"
-                    class="rounded-md text-sm text-gray-600 underline hover:text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2"
-                    >Log Out</Link
-                >
-            </div>
+            <PrimaryButton
+                class="w-full"
+                :class="{ 'opacity-25': form.processing }"
+                :disabled="form.processing"
+            >
+                Resend verification email
+            </PrimaryButton>
         </form>
+
+        <p class="mt-6 text-center text-sm text-ink-muted">
+            <Link
+                :href="route('logout')"
+                method="post"
+                as="button"
+                class="link-brand"
+            >
+                Log out
+            </Link>
+        </p>
     </GuestLayout>
 </template>

@@ -5,8 +5,9 @@ import PrimaryButton from '@/Components/PrimaryButton.vue';
 import SecondaryButton from '@/Components/SecondaryButton.vue';
 import TextInput from '@/Components/TextInput.vue';
 import UserAvatar from '@/Components/UserAvatar.vue';
+import { useImagePreview } from '@/Composables/useImagePreview';
 import { Link, useForm, usePage } from '@inertiajs/vue3';
-import { computed, ref } from 'vue';
+import { computed } from 'vue';
 
 const props = defineProps({
     mustVerifyEmail: {
@@ -43,46 +44,25 @@ const form = useForm({
     remove_avatar: false,
 });
 
-const fileInput = ref(null);
-const previewUrl = ref(null);
+const {
+    fileInput,
+    shownUrl: previewUrl,
+    pick: pickFile,
+    clear: clearFile,
+} = useImagePreview(form, 'avatar', user.avatar_url);
 
-const shownAvatarUrl = computed(() => {
-    if (previewUrl.value) {
-        return previewUrl.value;
-    }
-
-    return form.remove_avatar ? null : user.avatar_url;
-});
+const shownAvatarUrl = computed(() =>
+    form.remove_avatar ? null : previewUrl.value,
+);
 
 function pickAvatar(event) {
-    const file = event.target.files?.[0];
-
-    if (!file) {
-        return;
-    }
-
-    form.avatar = file;
+    pickFile(event);
     form.remove_avatar = false;
-
-    if (previewUrl.value) {
-        URL.revokeObjectURL(previewUrl.value);
-    }
-
-    previewUrl.value = URL.createObjectURL(file);
 }
 
 function clearAvatar() {
-    form.avatar = null;
+    clearFile();
     form.remove_avatar = true;
-
-    if (previewUrl.value) {
-        URL.revokeObjectURL(previewUrl.value);
-        previewUrl.value = null;
-    }
-
-    if (fileInput.value) {
-        fileInput.value.value = '';
-    }
 }
 
 function submit() {
@@ -108,11 +88,11 @@ function submit() {
 <template>
     <section>
         <header>
-            <h2 class="text-lg font-medium text-gray-900">
+            <h2 class="text-lg font-semibold text-ink">
                 Profile Information
             </h2>
 
-            <p class="mt-1 text-sm text-gray-600">
+            <p class="mt-1 text-sm text-ink-muted">
                 This is what other travellers see when they look you up before a
                 trip.
             </p>
@@ -156,7 +136,7 @@ function submit() {
                     </div>
                 </div>
 
-                <p class="mt-2 text-xs text-gray-500">
+                <p class="hint">
                     JPG, PNG or WebP, up to 2MB. Cropped to a square.
                 </p>
 
@@ -169,7 +149,7 @@ function submit() {
                 <TextInput
                     id="name"
                     type="text"
-                    class="mt-1 block w-full"
+                    class="input mt-1.5"
                     v-model="form.name"
                     required
                     autocomplete="name"
@@ -184,7 +164,7 @@ function submit() {
                 <TextInput
                     id="email"
                     type="email"
-                    class="mt-1 block w-full"
+                    class="input mt-1.5"
                     v-model="form.email"
                     required
                     autocomplete="username"
@@ -200,7 +180,7 @@ function submit() {
                     <TextInput
                         id="city"
                         type="text"
-                        class="mt-1 block w-full"
+                        class="input mt-1.5"
                         v-model="form.city"
                         placeholder="Dhaka"
                         autocomplete="address-level2"
@@ -215,13 +195,13 @@ function submit() {
                     <TextInput
                         id="phone"
                         type="text"
-                        class="mt-1 block w-full"
+                        class="input mt-1.5"
                         v-model="form.phone"
                         placeholder="01XXXXXXXXX"
                         autocomplete="tel"
                     />
 
-                    <p class="mt-1 text-xs text-gray-500">
+                    <p class="hint">
                         Only shared with people on a trip with you.
                     </p>
 
@@ -235,7 +215,7 @@ function submit() {
                 <select
                     id="gender"
                     v-model="form.gender"
-                    class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:max-w-xs"
+                    class="input mt-1.5 sm:max-w-xs"
                 >
                     <option value="">Prefer not to say</option>
                     <option v-for="g in genders" :key="g" :value="g">
@@ -254,11 +234,11 @@ function submit() {
                     v-model="form.bio"
                     rows="4"
                     maxlength="1000"
-                    class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
+                    class="input mt-1.5"
                     placeholder="Where you've been, how you like to travel, anything a trip planner would want to know."
                 ></textarea>
 
-                <p class="mt-1 text-xs text-gray-500">
+                <p class="hint">
                     {{ form.bio.length }} / 1000
                 </p>
 
@@ -266,13 +246,13 @@ function submit() {
             </div>
 
             <div v-if="mustVerifyEmail && user.email_verified_at === null">
-                <p class="mt-2 text-sm text-gray-800">
+                <p class="mt-2 text-sm text-ink">
                     Your email address is unverified.
                     <Link
                         :href="route('verification.send')"
                         method="post"
                         as="button"
-                        class="rounded-md text-sm text-gray-600 underline hover:text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2"
+                        class="inline-flex min-h-[2rem] items-center text-sm font-medium text-brand-700 underline-offset-2 hover:text-brand-800 hover:underline"
                     >
                         Click here to re-send the verification email.
                     </Link>
@@ -280,18 +260,20 @@ function submit() {
 
                 <div
                     v-show="status === 'verification-link-sent'"
-                    class="mt-2 text-sm font-medium text-green-600"
+                    class="mt-2 text-sm font-medium text-success-600"
                 >
                     A new verification link has been sent to your email address.
                 </div>
             </div>
 
             <div class="flex items-center gap-4">
-                <PrimaryButton :disabled="form.processing">Save</PrimaryButton>
+                <PrimaryButton :disabled="form.processing">
+                    {{ form.processing ? 'Saving…' : 'Save' }}
+                </PrimaryButton>
 
                 <Link
                     :href="route('profile.show', user.id)"
-                    class="text-sm text-gray-600 underline hover:text-gray-900"
+                    class="inline-flex min-h-[2.5rem] items-center text-sm font-medium text-brand-700 hover:text-brand-800"
                 >
                     View public profile
                 </Link>
@@ -304,7 +286,7 @@ function submit() {
                 >
                     <p
                         v-if="form.recentlySuccessful"
-                        class="text-sm text-gray-600"
+                        class="text-sm text-ink-muted"
                     >
                         Saved.
                     </p>

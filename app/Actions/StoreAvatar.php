@@ -3,11 +3,6 @@
 namespace App\Actions;
 
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
-use Intervention\Image\Drivers\Gd\Driver;
-use Intervention\Image\Encoders\JpegEncoder;
-use Intervention\Image\ImageManager;
 
 class StoreAvatar
 {
@@ -20,20 +15,6 @@ class StoreAvatar
      */
     public function __invoke(UploadedFile $file, ?string $replacing = null): string
     {
-        // Intervention 4 decodes by path and encodes through an encoder object;
-        // there is no read()/toJpeg() shorthand.
-        $image = (new ImageManager(new Driver()))
-            ->decodePath($file->getPathname())
-            ->cover(self::SIZE, self::SIZE);
-
-        $path = 'avatars/'.Str::uuid()->toString().'.jpg';
-
-        Storage::disk('public')->put($path, (string) $image->encode(new JpegEncoder(quality: 85)));
-
-        if ($replacing !== null && $replacing !== '') {
-            Storage::disk('public')->delete($replacing);
-        }
-
-        return $path;
+        return (new StoreImage(self::SIZE, self::SIZE, 'avatars'))($file, $replacing);
     }
 }

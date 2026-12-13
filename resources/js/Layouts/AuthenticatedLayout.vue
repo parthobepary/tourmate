@@ -1,20 +1,39 @@
 <script setup>
 import { ref } from 'vue';
-import ApplicationLogo from '@/Components/ApplicationLogo.vue';
+import AppLogo from '@/Components/AppLogo.vue';
+import BottomTabBar from '@/Components/BottomTabBar.vue';
 import Dropdown from '@/Components/Dropdown.vue';
 import DropdownLink from '@/Components/DropdownLink.vue';
 import NavLink from '@/Components/NavLink.vue';
+import NotificationBell from '@/Components/NotificationBell.vue';
 import ResponsiveNavLink from '@/Components/ResponsiveNavLink.vue';
 import { Link } from '@inertiajs/vue3';
 
 const showingNavigationDropdown = ref(false);
+
+// Pages like the chat room manage their own scrolling and want the full
+// height of the window, with the navigation pinned at the top.
+const props = defineProps({
+    fullHeight: {
+        type: Boolean,
+        default: false,
+    },
+    // The mobile tab bar. It is off on the pages that are already a full
+    // screen app of their own.
+    showTabBar: {
+        type: Boolean,
+        default: true,
+    },
+});
 </script>
 
 <template>
-    <div>
-        <div class="min-h-screen bg-gray-100">
+    <div
+        class="bg-surface-page"
+        :class="fullHeight ? 'flex h-dvh flex-col overflow-hidden' : 'min-h-screen'"
+    >
             <nav
-                class="border-b border-gray-100 bg-white"
+                class="shrink-0 border-b border-line bg-surface-card"
             >
                 <!-- Primary Navigation Menu -->
                 <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
@@ -23,15 +42,13 @@ const showingNavigationDropdown = ref(false);
                             <!-- Logo -->
                             <div class="flex shrink-0 items-center">
                                 <Link :href="route('dashboard')">
-                                    <ApplicationLogo
-                                        class="block h-9 w-auto fill-current text-gray-800"
-                                    />
+                                    <AppLogo />
                                 </Link>
                             </div>
 
                             <!-- Navigation Links -->
                             <div
-                                class="hidden space-x-8 sm:-my-px sm:ms-10 sm:flex"
+                                class="hidden items-stretch space-x-8 sm:-my-px sm:ms-10 sm:flex"
                             >
                                 <NavLink
                                     :href="route('dashboard')"
@@ -39,18 +56,41 @@ const showingNavigationDropdown = ref(false);
                                 >
                                     Dashboard
                                 </NavLink>
+
+                                <NavLink
+                                    :href="route('tours.index')"
+                                    :active="route().current('tours.index')"
+                                >
+                                    Trips
+                                </NavLink>
+
+                                <NavLink
+                                    :href="route('chat.index')"
+                                    :active="route().current('chat.index', 'chat.show')"
+                                >
+                                    Chat
+                                </NavLink>
+
+                                <NavLink
+                                    :href="route('buses.index')"
+                                    :active="route().current('buses.index')"
+                                >
+                                    Buses
+                                </NavLink>
                             </div>
                         </div>
 
                         <div class="hidden sm:ms-6 sm:flex sm:items-center">
+                            <NotificationBell />
+
                             <!-- Settings Dropdown -->
                             <div class="relative ms-3">
                                 <Dropdown align="right" width="48">
                                     <template #trigger>
-                                        <span class="inline-flex rounded-md">
+                                        <span class="inline-flex rounded-lg">
                                             <button
                                                 type="button"
-                                                class="inline-flex items-center rounded-md border border-transparent bg-white px-3 py-2 text-sm font-medium leading-4 text-gray-500 transition duration-150 ease-in-out hover:text-gray-700 focus:outline-none"
+                                                class="inline-flex min-h-[2.5rem] items-center rounded-lg border border-transparent bg-surface-card px-3 py-2 text-sm font-medium leading-4 text-ink-muted transition-colors hover:text-ink focus:outline-none"
                                             >
                                                 {{ $page.props.auth.user.name }}
 
@@ -95,7 +135,7 @@ const showingNavigationDropdown = ref(false);
                                     showingNavigationDropdown =
                                         !showingNavigationDropdown
                                 "
-                                class="inline-flex items-center justify-center rounded-md p-2 text-gray-400 transition duration-150 ease-in-out hover:bg-gray-100 hover:text-gray-500 focus:bg-gray-100 focus:text-gray-500 focus:outline-none"
+                                class="inline-flex min-h-[2.5rem] min-w-[2.5rem] items-center justify-center rounded-lg p-2 text-ink-muted transition-colors hover:bg-surface-sunken hover:text-ink focus:bg-surface-sunken focus:text-ink focus:outline-none"
                             >
                                 <svg
                                     class="h-6 w-6"
@@ -146,24 +186,53 @@ const showingNavigationDropdown = ref(false);
                         >
                             Dashboard
                         </ResponsiveNavLink>
+
+                        <ResponsiveNavLink
+                            :href="route('tours.index')"
+                            :active="route().current('tours.index')"
+                        >
+                            Trips
+                        </ResponsiveNavLink>
+
+                        <ResponsiveNavLink
+                            :href="route('chat.index')"
+                            :active="route().current('chat.index', 'chat.show')"
+                        >
+                            Chat
+                        </ResponsiveNavLink>
+
+                        <ResponsiveNavLink
+                            :href="route('buses.index')"
+                            :active="route().current('buses.index')"
+                        >
+                            Buses
+                        </ResponsiveNavLink>
                     </div>
 
                     <!-- Responsive Settings Options -->
                     <div
-                        class="border-t border-gray-200 pb-1 pt-4"
+                        class="border-t border-line pb-1 pt-4"
                     >
                         <div class="px-4">
                             <div
-                                class="text-base font-medium text-gray-800"
+                                class="text-base font-medium text-ink"
                             >
                                 {{ $page.props.auth.user.name }}
                             </div>
-                            <div class="text-sm font-medium text-gray-500">
+                            <div class="text-sm font-medium text-ink-muted">
                                 {{ $page.props.auth.user.email }}
                             </div>
                         </div>
 
                         <div class="mt-3 space-y-1">
+                            <div class="flex items-center justify-between px-4 py-2">
+                                <span class="text-sm font-medium text-ink-muted">
+                                    Notifications
+                                </span>
+
+                                <NotificationBell />
+                            </div>
+
                             <ResponsiveNavLink :href="route('profile.edit')">
                                 Profile
                             </ResponsiveNavLink>
@@ -181,18 +250,31 @@ const showingNavigationDropdown = ref(false);
 
             <!-- Page Heading -->
             <header
-                class="bg-white shadow"
+                class="shrink-0 border-b border-line bg-surface-card"
                 v-if="$slots.header"
             >
-                <div class="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
+                <div
+                    class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8"
+                    :class="fullHeight ? 'py-3 sm:py-6' : 'py-6'"
+                >
                     <slot name="header" />
                 </div>
             </header>
 
             <!-- Page Content -->
-            <main>
+            <main
+                class="min-h-0 flex-1"
+                :class="fullHeight ? 'flex flex-col overflow-hidden' : ''"
+            >
                 <slot />
             </main>
-        </div>
+
+            <!-- The bar is a flex child of the layout, not a fixed
+                 overlay. The flex chain then makes room for it on its
+                 own, so the chat composer is never covered by it. -->
+            <BottomTabBar
+                v-if="props.showTabBar"
+                class="shrink-0"
+            />
     </div>
 </template>
