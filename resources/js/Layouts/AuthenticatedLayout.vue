@@ -101,6 +101,13 @@ const props = defineProps({
                                 </NavLink>
 
                                 <NavLink
+                                    :href="route('guides.index')"
+                                    :active="route().current('guides.index', 'guides.show')"
+                                >
+                                    Guides
+                                </NavLink>
+
+                                <NavLink
                                     :href="route('partners.index')"
                                     :active="route().current('partners.index')"
                                 >
@@ -259,6 +266,13 @@ const props = defineProps({
                         </ResponsiveNavLink>
 
                         <ResponsiveNavLink
+                            :href="route('guides.index')"
+                            :active="route().current('guides.index', 'guides.show')"
+                        >
+                            Guides
+                        </ResponsiveNavLink>
+
+                        <ResponsiveNavLink
                             :href="route('partners.index')"
                             :active="route().current('partners.index')"
                         >
@@ -289,6 +303,20 @@ const props = defineProps({
 
                                 <NotificationBell />
                             </div>
+
+                            <ResponsiveNavLink
+                                :href="route('notifications.index')"
+                                :active="route().current('notifications.index')"
+                            >
+                                All notifications
+                            </ResponsiveNavLink>
+
+                            <ResponsiveNavLink
+                                :href="route('billing.subscription')"
+                                :active="route().current('billing.subscription')"
+                            >
+                                Subscription
+                            </ResponsiveNavLink>
 
                             <ResponsiveNavLink :href="route('profile.edit')">
                                 Profile

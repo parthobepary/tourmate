@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Actions\BroadcastToRoom;
+use App\Actions\Notify;
+use App\Actions\RecordNotification;
 use App\Actions\StartConversation;
 use App\Actions\StoreChatPhoto;
 use App\Events\MessageSent;
@@ -161,6 +163,11 @@ class ChatController extends Controller
         // The websocket is an upgrade, never the thing that stores the
         // message: this is broadcast after the message is already saved.
         (new BroadcastToRoom())->handle(new MessageSent($message));
+
+        // And it is written down, so a member who closed the tab has
+        // not lost the fact that a message arrived. The notification
+        // says that a message arrived — never what it said.
+        (new Notify(app(RecordNotification::class)))->messageSent($message);
 
         return Redirect::route('chat.show', $conversation);
     }

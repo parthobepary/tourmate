@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Actions\BroadcastToRoom;
+use App\Actions\Notify;
+use App\Actions\RecordNotification;
 use App\Events\SosAlertRaised;
 use App\Models\SosAlert;
 use App\Models\TourPlan;
@@ -155,7 +157,50 @@ class SosController extends Controller
             }
 
             (new BroadcastToRoom())->handle(new SosAlertRaised($tour, $alert, $recipient));
+
+            // And it is written down, so somebody who closed the tab
+            // still finds out. The message says somebody needs help and
+            // carries the emergency numbers — never the note, which may
+            // hold details the reader should not have.
+            (new Notify(app(RecordNotification::class)))->sosRaised(
+                $alert,
+                $recipient,
+                $this->recipientBody($tour, $alert),
+                route('tours.sos.index', $tour),
+            );
         }
+    }
+
+    /**
+     * The sentence a recipient reads.
+     *
+     * It names the person, the trip and the emergency numbers for the
+     * destination — because a person in trouble needs a number to try,
+     * not only a notification that needs a phone of its own. The
+     * traveller's own note is **not** in here: it may hold details the
+     * reader should not have, and the page behind the link is where it
+     * lives.
+     */
+    private function recipientBody(TourPlan $tour, SosAlert $alert): string
+    {
+        $resources = EmergencyResources::forDestination($tour->destination);
+
+        // `forDestination()` returns an array, so the emergency list is
+        // read out of it rather than off it.
+        $numbers = collect($resources['emergency'] ?? [])
+            ->pluck('number')
+            ->filter()
+            ->unique()
+            ->take(2)
+            ->implode(', ');
+
+        $body = $alert->user->name.' needs help on '.$tour->title.'.';
+
+        if ($numbers !== '') {
+            $body .= ' Emergency: '.$numbers.'.';
+        }
+
+        return $body;
     }
 
     /**

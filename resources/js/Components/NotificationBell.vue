@@ -1,19 +1,71 @@
 <script setup>
-import { computed } from 'vue';
-import { Link } from '@inertiajs/vue3';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { Link, router } from '@inertiajs/vue3';
 import { useNotifications } from '@/Composables/useNotifications';
 
-const { notifications, dismiss, dismissAll } = useNotifications();
+const { notifications, unreadCount, markRead, markAllRead } = useNotifications();
 
-const count = computed(() => notifications.value.length);
+const open = ref(false);
+const root = ref(null);
+
+const count = computed(() => unreadCount.value);
+
+function toggle() {
+    open.value = ! open.value;
+}
+
+function goTo(notification) {
+    markRead(notification.id);
+
+    open.value = false;
+
+    if (notification.url) {
+        router.visit(notification.url);
+    }
+}
+
+/**
+ * Close the dropdown when the click lands outside it.
+ */
+function onDocumentClick(event) {
+    if (root.value && ! root.value.contains(event.target)) {
+        open.value = false;
+    }
+}
+
+/**
+ * Close the dropdown on Escape — a keyboard user must be able to get
+ * out of it without reaching for the mouse.
+ */
+function onKeydown(event) {
+    if (event.key === 'Escape') {
+        open.value = false;
+    }
+}
+
+onMounted(() => {
+    document.addEventListener('click', onDocumentClick);
+    document.addEventListener('keydown', onKeydown);
+});
+
+onBeforeUnmount(() => {
+    document.removeEventListener('click', onDocumentClick);
+    document.removeEventListener('keydown', onKeydown);
+});
 </script>
 
 <template>
-    <div class="relative">
+    <div
+        ref="root"
+        class="relative"
+    >
         <button
             type="button"
             class="relative inline-flex min-h-[2.5rem] min-w-[2.5rem] items-center justify-center rounded-lg p-2 text-ink-muted transition-colors hover:bg-surface-sunken hover:text-ink focus:bg-surface-sunken focus:text-ink focus:outline-none"
+            :aria-expanded="open"
+            aria-haspopup="true"
             aria-label="Notifications"
+            @click="toggle"
         >
             <svg
                 class="h-6 w-6"
@@ -38,7 +90,7 @@ const count = computed(() => notifications.value.length);
         </button>
 
         <div
-            v-if="count > 0"
+            v-if="open"
             class="absolute right-0 z-20 mt-2 w-80 rounded-xl bg-surface-card p-2 shadow-raised ring-1 ring-line"
         >
             <div class="flex items-center justify-between px-2 py-1">
@@ -47,24 +99,36 @@ const count = computed(() => notifications.value.length);
                 </span>
 
                 <button
+                    v-if="count > 0"
                     type="button"
                     class="inline-flex min-h-[2rem] items-center text-xs font-medium text-brand-700 hover:text-brand-800"
-                    @click="dismissAll"
+                    @click="markAllRead"
                 >
-                    Clear all
+                    Mark all read
                 </button>
             </div>
 
-            <ul class="max-h-80 divide-y divide-line overflow-y-auto">
+            <p
+                v-if="notifications.length === 0"
+                class="px-2 py-6 text-center text-sm text-ink-muted"
+            >
+                Nothing new.
+            </p>
+
+            <ul
+                v-else
+                class="max-h-80 divide-y divide-line overflow-y-auto"
+            >
                 <li
                     v-for="notification in notifications"
                     :key="notification.id"
                     class="flex items-start gap-3 px-2 py-2"
+                    :class="notification.is_read ? '' : 'bg-brand-50/40'"
                 >
-                    <Link
-                        :href="notification.url"
-                        class="min-w-0 flex-1"
-                        @click="dismiss(notification.id)"
+                    <button
+                        type="button"
+                        class="min-w-0 flex-1 text-left"
+                        @click="goTo(notification)"
                     >
                         <p class="truncate text-sm font-medium text-ink">
                             {{ notification.title }}
@@ -73,30 +137,28 @@ const count = computed(() => notifications.value.length);
                         <p class="text-xs text-ink-muted">
                             {{ notification.body }}
                         </p>
-                    </Link>
+                    </button>
 
                     <button
+                        v-if="! notification.is_read"
                         type="button"
-                        class="shrink-0 text-ink-faint hover:text-ink-muted"
-                        aria-label="Dismiss"
-                        @click="dismiss(notification.id)"
+                        class="shrink-0 text-[10px] font-medium text-brand-700 hover:text-brand-800"
+                        @click="markRead(notification.id)"
                     >
-                        <svg
-                            class="h-4 w-4"
-                            stroke="currentColor"
-                            fill="none"
-                            viewBox="0 0 24 24"
-                        >
-                            <path
-                                stroke-linecap="round"
-                                stroke-linejoin="round"
-                                stroke-width="2"
-                                d="M6 18L18 6M6 6l12 12"
-                            />
-                        </svg>
+                        Read
                     </button>
                 </li>
             </ul>
+
+            <div class="border-t border-line px-2 pt-2">
+                <Link
+                    :href="route('notifications.index')"
+                    class="inline-flex min-h-[2rem] w-full items-center justify-center rounded-lg text-sm font-medium text-brand-700 transition-colors hover:bg-surface-sunken hover:text-brand-800"
+                    @click="open = false"
+                >
+                    See all notifications
+                </Link>
+            </div>
         </div>
     </div>
 </template>

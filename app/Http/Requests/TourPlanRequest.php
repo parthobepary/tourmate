@@ -4,6 +4,7 @@ namespace App\Http\Requests;
 
 use App\Models\ItineraryStop;
 use App\Models\TourPlan;
+use App\Support\Entitlements;
 use App\Support\Money;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Arr;
@@ -11,6 +12,11 @@ use Illuminate\Validation\Rule;
 
 class TourPlanRequest extends FormRequest
 {
+    /**
+     * The most members a trip may have, whatever the plan.
+     */
+    public const MAX_MEMBERS = 30;
+
     public function authorize(): bool
     {
         return $this->user() !== null;
@@ -45,14 +51,14 @@ class TourPlanRequest extends FormRequest
             // rate source in this project, so the trip picks one and
             // every expense on it is in that currency.
             'currency' => ['nullable', 'string', 'size:3', Rule::in(Money::currencies())],
-            'max_members' => ['required', 'integer', 'between:2,30'],
+            'max_members' => ['required', 'integer', 'between:2,'.self::MAX_MEMBERS],
             'status' => ['nullable', Rule::in(TourPlan::STATUSES)],
             // Who may find the trip, and what kind of trip it is. Both
             // are the planner's choice.
             'visibility' => ['nullable', Rule::in(TourPlan::VISIBILITIES)],
             'trip_type' => ['nullable', Rule::in(TourPlan::TYPES)],
 
-            'photos' => ['nullable', 'array', 'max:9'],
+            'photos' => ['nullable', 'array', 'max:'.$this->photoLimit()],
             'photos.*' => [
                 'image',
                 'mimes:jpg,jpeg,png,webp',
@@ -124,7 +130,7 @@ class TourPlanRequest extends FormRequest
         return [
             'end_date.after_or_equal' => 'The end date must be on or after the start date.',
             'budget_max.gte' => 'The maximum budget must be at least the minimum budget.',
-            'max_members.between' => 'A trip needs between 2 and 30 members.',
+            'max_members.between' => 'A trip needs between 2 and '.self::MAX_MEMBERS.' members.',
             'start_date.after_or_equal' => 'The start date cannot be in the past.',
         ];
     }
@@ -144,6 +150,14 @@ class TourPlanRequest extends FormRequest
             // list. The default is the one that is findable.
             'visibility' => $this->input('visibility') ?: TourPlan::VISIBILITY_PUBLIC,
 
+            // The plan decides how many travellers a trip may have. A
+            // browser can ask for thirty on the free plan; the number
+            // is reduced to what the plan allows rather than refused,
+            // because a trip of eight is still a trip the person wants
+            // to plan. The limit is enforced here, on the server — the
+            // form's own hint is only a hint.
+            'max_members' => $this->clampedMaxMembers(),
+
             // A blank repeater row is dropped before validation, so the
             // validator sees the same dense array the client sent and the
             // error keys line up with the rows on screen.
@@ -157,6 +171,61 @@ class TourPlanRequest extends FormRequest
             // one means no estimate rather than zero.
             'budget_estimates' => $this->estimateRows(),
         ]);
+    }
+
+    /**
+     * The most photos one trip may hold on this person's plan.
+     *
+     * The validation rule has to have a number in it, so the plan's
+     * limit is read here. A plan with no limit still has to have a
+     * number for the rule, so the ceiling of the app is used — the
+     * real enforcement is in the controller, where the trip's own
+     * photos are counted.
+     */
+    private function photoLimit(): int
+    {
+        $allowance = Entitlements::allowanceFor($this->user(), 'photos_per_trip');
+
+        return $allowance === null ? 30 : max(1, $allowance);
+    }
+
+    /**
+     * The number of travellers this trip may have, within the plan.
+     *
+     * The plan's limit is the ceiling. A number the browser sent that
+     * is under the ceiling is left alone; one that is over it is
+     * brought down to it. A number that is not a number at all is
+     * left alone, so the validator can complain about it properly
+     * rather than this quietly turning it into something valid.
+     *
+     * A number the app's own ceiling would refuse is **not** clamped.
+     * Asking for thirty-one members is a mistake worth telling the
+     * person about, and quietly turning it into eight hides it.
+     */
+    private function clampedMaxMembers(): mixed
+    {
+        $members = $this->input('max_members');
+
+        if (! is_numeric($members)) {
+            return $members;
+        }
+
+        $members = (int) $members;
+
+        // The app's own ceiling. Beyond this the validator refuses the
+        // number, and that refusal is the honest answer.
+        if ($members < 2 || $members > self::MAX_MEMBERS) {
+            return $members;
+        }
+
+        $allowance = Entitlements::allowanceFor($this->user(), 'travellers_per_trip');
+
+        // No limit on this plan — nothing to clamp to.
+        if ($allowance === null) {
+            return $members;
+        }
+
+        return min($members, max(2, $allowance));
     }
 
     /**

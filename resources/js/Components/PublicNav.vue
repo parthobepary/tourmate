@@ -81,6 +81,14 @@ const isLoggedIn = computed(() => Boolean(page.props.auth?.user));
                         Travellers
                     </Link>
 
+                    <!-- The guide search is public too. -->
+                    <Link
+                        :href="route('guides.index')"
+                        class="hidden min-h-[2.5rem] items-center px-2 text-ink-muted transition-colors hover:text-ink sm:inline-flex"
+                    >
+                        Guides
+                    </Link>
+
                     <template v-if="isLoggedIn">
                         <Link
                             :href="route('dashboard')"

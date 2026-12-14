@@ -2,7 +2,10 @@
 
 namespace App\Providers;
 
+use App\Billing\ManualBillingProvider;
+use App\Contracts\BillingProvider;
 use App\Models\AccommodationListing;
+use App\Models\GuideProfile;
 use App\Models\TourPlan;
 use App\Support\AnthropicClient;
 use App\Support\NearbyServiceProvider;
@@ -22,6 +25,13 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+        // The billing provider. Everything above it — the plans, the
+        // entitlements, the limits, the webhook — is provider-agnostic,
+        // so a real provider is a change of one line here.
+        $this->app->singleton(BillingProvider::class, fn (): BillingProvider => new ManualBillingProvider(
+            secret: config('billing.secret'),
+        ));
+
         // The client reads its key and model from the config, so nothing
         // outside the config ever touches env().
         $this->app->singleton(AnthropicClient::class, fn (): AnthropicClient => new AnthropicClient(
@@ -61,6 +71,11 @@ class AppServiceProvider extends ServiceProvider
         // /accommodations/hotel-valley-view resolves to the listing whose
         // slug is "hotel-valley-view" rather than to a row id.
         Route::bind('property', fn (string $value): ?AccommodationListing => AccommodationListing::where('slug', $value)->first());
+
+        // A guide is addressed by its slug too, so
+        // /guides/rahim-ud-doullah resolves to the guide whose slug is
+        // "rahim-ud-doullah" rather than to a row id.
+        Route::bind('guide', fn (string $value): ?GuideProfile => GuideProfile::where('slug', $value)->first());
 
         // Chatting is fast, but not that fast. Twenty messages a minute is
         // plenty for a person and stops a script going through the room.
@@ -235,6 +250,29 @@ class AppServiceProvider extends ServiceProvider
             ->response(fn (Request $request, array $headers) => redirect()
                 ->back()
                 ->with('error', 'You are changing the shortlist too often. Wait a moment.')
+                ->withHeaders($headers)));
+
+        // Asking a guide for a job, cancelling one, writing a review or
+        // reporting a guide. These are rare — a trip needs a handful of
+        // guides, not a hundred — so a small number a day is plenty.
+        // The limit exists mostly to stop a script filling a guide's
+        // inbox with requests.
+        RateLimiter::for('guide-requests', fn (Request $request) => Limit::perHour(20)
+            ->by($request->user()?->id ?: $request->ip())
+            ->response(fn (Request $request, array $headers) => redirect()
+                ->back()
+                ->with('error', 'You are contacting guides too often. Wait a moment.')
+                ->withHeaders($headers)));
+
+        // Putting documents into a trip's vault and sharing them.
+        // A trip needs a handful of documents — a ticket, a booking
+        // confirmation, a voucher — so thirty an hour is generous for a
+        // person and stops a script filling the vault.
+        RateLimiter::for('documents', fn (Request $request) => Limit::perHour(30)
+            ->by($request->user()?->id ?: $request->ip())
+            ->response(fn (Request $request, array $headers) => redirect()
+                ->back()
+                ->with('error', 'You are adding documents too often. Wait a moment.')
                 ->withHeaders($headers)));
     }
 }

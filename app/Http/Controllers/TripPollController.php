@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Actions\BroadcastToRoom;
+use App\Actions\Notify;
+use App\Actions\RecordNotification;
 use App\Events\TripContentUpdated;
 use App\Events\TripPollCreated;
 use App\Events\TripPollClosed;
@@ -291,6 +293,9 @@ class TripPollController extends Controller
             }
 
             (new BroadcastToRoom())->handle(new TripPollCreated($poll, $member, $closed));
+
+            // And it is written down, so it survives a refresh.
+            (new Notify(app(RecordNotification::class)))->pollCreated($poll, $member, $closed);
         }
 
         unset($creator);

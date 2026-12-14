@@ -328,6 +328,26 @@ class TourPlan extends Model
     }
 
     /**
+     * The documents in this trip's vault.
+     *
+     * @return HasMany<TripDocument, $this>
+     */
+    public function documents(): HasMany
+    {
+        return $this->hasMany(TripDocument::class)->latest('created_at');
+    }
+
+    /**
+     * The offline bundles made for this trip.
+     *
+     * @return HasMany<TripOfflineBundle, $this>
+     */
+    public function offlineBundles(): HasMany
+    {
+        return $this->hasMany(TripOfflineBundle::class);
+    }
+
+    /**
      * The places somebody on this trip is sharing their location from.
      *
      * @return HasMany<LocationShare, $this>

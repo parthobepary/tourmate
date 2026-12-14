@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\Notify;
+use App\Actions\RecordNotification;
 use App\Events\PostCommented;
 use App\Events\UserMentioned;
 use App\Http\Requests\PostCommentRequest;
@@ -67,6 +69,9 @@ class PostCommentController extends Controller
         $post->increment('comments_count');
 
         broadcast(new PostCommented($comment))->toOthers();
+
+        // And it is written down, so it survives a refresh.
+        (new Notify(app(RecordNotification::class)))->postCommented($comment);
 
         $this->mentionPeople($request, $post, $comment);
 
@@ -150,6 +155,13 @@ class PostCommentController extends Controller
                 context: 'in a comment',
                 url: route('posts.show', $post->id),
             ))->toOthers();
+
+            // And it is written down, so it survives a refresh.
+            (new Notify(app(RecordNotification::class)))->userMentioned(
+                $mentioned,
+                $request->user(),
+                route('posts.show', $post->id),
+            );
         }
     }
 }

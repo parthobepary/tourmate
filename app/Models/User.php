@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Facades\Storage;
@@ -20,6 +21,7 @@ use Illuminate\Support\Str;
 #[Fillable([
     'name', 'email', 'password', 'avatar', 'bio', 'phone', 'gender', 'city', 'role',
     'travel_style', 'pace', 'budget_min', 'budget_max', 'discoverable',
+    'notification_preferences',
 ])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
@@ -190,6 +192,76 @@ class User extends Authenticatable
     }
 
     /**
+     * What this person has been told about.
+     *
+     * The notification centre. These rows survive a refresh, so a
+     * traveller who closed the tab has not lost the message about the
+     * trip they applied to.
+     *
+     * @return HasMany<AppNotification, $this>
+     */
+    public function notifications(): HasMany
+    {
+        return $this->hasMany(AppNotification::class)->latest();
+    }
+
+    /**
+     * The ones nobody has read.
+     *
+     * @return HasMany<AppNotification, $this>
+     */
+    public function unreadNotifications(): HasMany
+    {
+        return $this->hasMany(AppNotification::class)->unread()->latest();
+    }
+
+    /**
+     * What this person has paid for.
+     *
+     * A person has at most one subscription, so this is a
+     * `hasOne` and not a `hasMany`. The plan itself lives in
+     * `config/plans.php` — this row only records who has paid, until
+     * when, and whether it was cancelled.
+     *
+     * @return HasOne<Subscription, $this>
+     */
+    public function subscription(): HasOne
+    {
+        return $this->hasOne(Subscription::class);
+    }
+
+    /**
+     * Every billing event about this person.
+     *
+     * The ledger is kept even after a subscription is gone, because it
+     * is the record of what was bought and paid for.
+     *
+     * @return HasMany<BillingEvent, $this>
+     */
+    public function billingEvents(): HasMany
+    {
+        return $this->hasMany(BillingEvent::class)->latest();
+    }
+
+    /**
+     * The plan this person is on right now.
+     *
+     * @see \App\Support\Entitlements
+     */
+    public function plan(): string
+    {
+        return \App\Support\Entitlements::planFor($this);
+    }
+
+    /**
+     * Whether this person is on a paid plan.
+     */
+    public function isPremium(): bool
+    {
+        return \App\Support\Entitlements::isPremium($this);
+    }
+
+    /**
      * The places this person has saved to their own list.
      *
      * This is the traveller's wishlist. It is private to them, and it
@@ -247,6 +319,36 @@ class User extends Authenticatable
     public function locationShares(): HasMany
     {
         return $this->hasMany(LocationShare::class);
+    }
+
+    /**
+     * The documents this person has put into a trip's vault.
+     *
+     * @return HasMany<TripDocument, $this>
+     */
+    public function uploadedDocuments(): HasMany
+    {
+        return $this->hasMany(TripDocument::class, 'user_id');
+    }
+
+    /**
+     * The documents this person has been explicitly given access to.
+     *
+     * @return BelongsToMany<TripDocument, $this>
+     */
+    public function sharedDocuments(): BelongsToMany
+    {
+        return $this->belongsToMany(TripDocument::class, 'trip_document_access');
+    }
+
+    /**
+     * The offline bundles this person holds for their trips.
+     *
+     * @return HasMany<TripOfflineBundle, $this>
+     */
+    public function offlineBundles(): HasMany
+    {
+        return $this->hasMany(TripOfflineBundle::class);
     }
 
     /**
@@ -449,6 +551,28 @@ class User extends Authenticatable
     }
 
     /**
+     * What this person wants to be told about.
+     *
+     * Every switch is on unless the person turned it off, so somebody
+     * who has never opened the settings page is not silently missing
+     * an application or an SOS.
+     *
+     * @return array<string, array<string, bool>>
+     */
+    public function notificationPreferences(): array
+    {
+        return \App\Support\NotificationPreferences::for($this);
+    }
+
+    /**
+     * How many notifications this person has not read.
+     */
+    public function unreadNotificationCount(): int
+    {
+        return $this->notifications()->unread()->count();
+    }
+
+    /**
      * The travellers who may be found at all.
      *
      * A person who has turned discovery off is left out of the
@@ -506,6 +630,7 @@ class User extends Authenticatable
             'budget_min' => 'integer',
             'budget_max' => 'integer',
             'discoverable' => 'boolean',
+            'notification_preferences' => 'array',
         ];
     }
 

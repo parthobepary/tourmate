@@ -2,30 +2,108 @@ import { onBeforeUnmount, onMounted, ref } from 'vue';
 import { usePage } from '@inertiajs/vue3';
 
 /**
- * Listens on the signed-in person's own channel for live notifications.
+ * The person's notifications, read from the server.
  *
- * The notifications are kept in the page only — nothing is stored, and a
- * refresh clears them. The unread count in the nav is the count of
- * notifications this browser has not dismissed yet.
+ * **The rows are the truth.** This used to be a list held in the page:
+ * a refresh threw it away, and a person who closed the tab never found
+ * out that their application had been accepted. Now the list is written
+ * down when the thing happens, and this composable reads those rows.
+ *
+ * The websocket is an **addition**, not the source. A browser that was
+ * asleep, or one where the websocket never connected, still sees
+ * everything once the page loads.
+ *
+ * @returns {{notifications: import('vue').Ref<Array>, unreadCount: import('vue').Ref<number>, refresh: Function, markRead: Function, markAllRead: Function}}
  */
 export function useNotifications() {
     const notifications = ref([]);
+    const unreadCount = ref(0);
     let channel = null;
 
-    // A tab left open for days should not grow without limit.
-    const LIMIT = 50;
+    /**
+     * Ask the server for the newest notifications.
+     *
+     * The endpoint returns the list and the unread count together, so
+     * the two cannot drift apart.
+     */
+    async function refresh() {
+        try {
+            const response = await fetch('/notifications/list', {
+                headers: {
+                    Accept: 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest',
+                },
+            });
 
-    function dismiss(id) {
-        notifications.value = notifications.value.filter(
-            (notification) => notification.id !== id,
-        );
+            if (! response.ok) {
+                return;
+            }
+
+            const payload = await response.json();
+
+            notifications.value = payload.notifications ?? [];
+            unreadCount.value = payload.unread_count ?? 0;
+        } catch {
+            // A failed refresh leaves whatever is on screen alone. The
+            // page still works; it is just a moment old.
+        }
     }
 
-    function dismissAll() {
-        notifications.value = [];
+    /**
+     * Mark one notification as read.
+     */
+    async function markRead(id) {
+        const notification = notifications.value.find(
+            (entry) => entry.id === id,
+        );
+
+        if (! notification || notification.is_read) {
+            return;
+        }
+
+        notification.is_read = true;
+        unreadCount.value = Math.max(0, unreadCount.value - 1);
+
+        try {
+            await fetch(`/notifications/${id}/read`, {
+                method: 'PATCH',
+                headers: {
+                    Accept: 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest',
+                },
+            });
+        } catch {
+            // The row stays marked on screen; the server catches up
+            // the next time the page loads.
+        }
+    }
+
+    /**
+     * Mark everything as read.
+     */
+    async function markAllRead() {
+        notifications.value.forEach((notification) => {
+            notification.is_read = true;
+        });
+
+        unreadCount.value = 0;
+
+        try {
+            await fetch('/notifications/read-all', {
+                method: 'PATCH',
+                headers: {
+                    Accept: 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest',
+                },
+            });
+        } catch {
+            // As above.
+        }
     }
 
     onMounted(() => {
+        refresh();
+
         const userId = usePage().props.auth?.user?.id;
 
         if (! window.Echo || ! userId) {
@@ -35,48 +113,38 @@ export function useNotifications() {
         // The name has to match the channel the server broadcasts on.
         channel = window.Echo.private(`App.Models.User.${userId}`);
 
-        const EVENTS = [
-            'interest.received',
-            'interest.accepted',
-            'post.liked',
-            'post.commented',
-            'user.followed',
-            'user.mentioned',
-            'trip.poll.created',
-            'sos.alert.raised',
-        ];
+        // One event, not one per kind of thing. The row is written down
+        // in one place, and the bell does not care which thing it came
+        // from.
+        channel.listen('.notification.created', (payload) => {
+            const incoming = payload?.notification;
 
-        EVENTS.forEach((name) => {
-            channel.listen(`.${name}`, (payload) => {
-                notifications.value = [
-                    {
-                        id: `${name}-${payload.id}-${Date.now()}`,
-                        ...payload,
-                    },
-                    ...notifications.value,
-                ].slice(0, LIMIT);
-            });
+            if (! incoming) {
+                return;
+            }
+
+            // A row the list already has is not added twice.
+            if (
+                notifications.value.some(
+                    (notification) => notification.id === incoming.id,
+                )
+            ) {
+                return;
+            }
+
+            notifications.value = [incoming, ...notifications.value].slice(0, 50);
+
+            unreadCount.value = payload?.unread_count ?? unreadCount.value + 1;
         });
     });
 
     onBeforeUnmount(() => {
         if (channel) {
-            [
-                'interest.received',
-                'interest.accepted',
-                'post.liked',
-                'post.commented',
-                'user.followed',
-                'user.mentioned',
-                'trip.poll.created',
-                'sos.alert.raised',
-            ].forEach((name) => {
-                channel.stopListening(`.${name}`);
-            });
+            channel.stopListening('.notification.created');
 
             channel = null;
         }
     });
 
-    return { notifications, dismiss, dismissAll };
+    return { notifications, unreadCount, refresh, markRead, markAllRead };
 }

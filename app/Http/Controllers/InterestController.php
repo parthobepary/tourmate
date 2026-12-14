@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Actions\BroadcastToRoom;
+use App\Actions\Notify;
+use App\Actions\RecordNotification;
 use App\Actions\StartConversation;
 use App\Events\InterestAccepted;
 use App\Events\InterestReceived;
@@ -41,6 +43,10 @@ class InterestController extends Controller
 
         // The planner finds out straight away, without a refresh.
         (new BroadcastToRoom())->handle(new InterestReceived($interest));
+
+        // And it is written down, so a planner who closed the tab has
+        // not lost the application.
+        (new Notify(app(RecordNotification::class)))->interestReceived($interest);
 
         return Redirect::route('tours.show', $tour->slug)
             ->with('success', 'Your interest has been sent to the planner.');
@@ -118,6 +124,9 @@ class InterestController extends Controller
 
             // The traveller finds out straight away.
             (new BroadcastToRoom())->handle(new InterestAccepted($interest));
+
+            // And it is written down, so it survives a refresh.
+            (new Notify(app(RecordNotification::class)))->interestAccepted($interest);
         }
 
         // A trip with no room left stops taking applicants.

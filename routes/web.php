@@ -4,15 +4,22 @@ use App\Http\Controllers\AccommodationAdminController;
 use App\Http\Controllers\AccommodationController;
 use App\Http\Controllers\AccommodationProviderController;
 use App\Http\Controllers\AccommodationReportController;
+use App\Http\Controllers\BillingController;
 use App\Http\Controllers\BusBookingController;
 use App\Http\Controllers\BusServiceController;
 use App\Http\Controllers\ChatController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\EmergencyContactController;
 use App\Http\Controllers\EmergencyResourceController;
+use App\Http\Controllers\GuideAdminController;
+use App\Http\Controllers\GuideController;
+use App\Http\Controllers\GuideOwnerController;
+use App\Http\Controllers\GuideReportController;
+use App\Http\Controllers\GuideRequestController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\InterestController;
 use App\Http\Controllers\LocationShareController;
+use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PartnerController;
 use App\Http\Controllers\PlaceController;
 use App\Http\Controllers\PostCommentController;
@@ -24,15 +31,44 @@ use App\Http\Controllers\SosController;
 use App\Http\Controllers\TourPlanController;
 use App\Http\Controllers\TravelPostController;
 use App\Http\Controllers\TripContentController;
+use App\Http\Controllers\TripDocumentController;
 use App\Http\Controllers\TripExpenseController;
 use App\Http\Controllers\TripItineraryController;
 use App\Http\Controllers\TripMapController;
+use App\Http\Controllers\TripOfflineController;
 use App\Http\Controllers\TripPlannerController;
 use App\Http\Controllers\TripPollController;
 use App\Http\Controllers\WeatherController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', HomeController::class)->name('home');
+
+// The pricing page. Public, because a traveller deciding whether to
+// pay for the app must be able to see what the plans are before they
+// make an account.
+Route::get('/pricing', [BillingController::class, 'index'])->name('pricing.index');
+
+/*
+|--------------------------------------------------------------------------
+| The billing webhook
+|--------------------------------------------------------------------------
+|
+| The provider calls this when something happens with a payment. It is
+| **not** behind the sign-in middleware — the provider is not signed in
+| — and it is exempt from the CSRF token, because a CSRF token is a
+| thing a browser has and a webhook does not.
+|
+| What protects it is the **signature**: the callback is refused
+| unless it carries a valid signature over the raw body. A callback
+| without one is refused with a 403 and nothing is written.
+|
+| It lives outside the `auth` group on purpose. A route that required
+| a sign-in would mean the provider could never reach it.
+|
+*/
+Route::post('/billing/webhook', [BillingController::class, 'webhook'])
+    ->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\VerifyCsrfToken::class])
+    ->name('billing.webhook');
 
 Route::get('/dashboard', DashboardController::class)
     ->middleware(['auth', 'verified'])
@@ -91,6 +127,23 @@ Route::get('/accommodations', [AccommodationController::class, 'index'])
 // moderation routes below can keep using the row id.
 Route::get('/accommodations/{property}', [AccommodationController::class, 'show'])
     ->name('accommodations.show');
+
+// ---- Local tour guides ------------------------------------------------
+//
+// The search is public, because a traveller looking for somebody to show
+// them around does not need an account to read about them. Sending a
+// request does need one.
+//
+// A guide that a moderator has not approved is never in the search and
+// never at a direct link.
+//
+// The guide is addressed by its slug. The parameter is named `guide`
+// rather than `profile` so that the moderation routes below can keep
+// using the row id.
+Route::get('/guides', [GuideController::class, 'index'])
+    ->name('guides.index');
+Route::get('/guides/{guide}', [GuideController::class, 'show'])
+    ->name('guides.show');
 
 Route::middleware('auth')->group(function () {
     // Declared before /tours/{tour} so the literal path wins over the slug.
@@ -174,6 +227,54 @@ Route::middleware('auth')->group(function () {
         ->name('tours.expenses.receipt');
     Route::get('/tours/{tour}/expenses-export', [TripExpenseController::class, 'export'])
         ->name('tours.expenses.export');
+
+    // ---- Travel documents ----------------------------------------------
+    //
+    // The trip's private vault: tickets, booking confirmations, PDFs
+    // and images.
+    //
+    // The file is on the private disk, so it has no public URL. Every
+    // read goes through a route that checks who is asking, and the
+    // check happens again on every download.
+    Route::get('/tours/{tour}/documents', [TripDocumentController::class, 'index'])
+        ->name('tours.documents.index');
+    Route::post('/tours/{tour}/documents', [TripDocumentController::class, 'store'])
+        ->middleware('throttle:documents')
+        ->name('tours.documents.store');
+    Route::patch('/tours/{tour}/documents/{document}', [TripDocumentController::class, 'update'])
+        ->middleware('throttle:documents')
+        ->name('tours.documents.update');
+    Route::delete('/tours/{tour}/documents/{document}', [TripDocumentController::class, 'destroy'])
+        ->name('tours.documents.destroy');
+
+    // The download. The authorization is re-checked on every request.
+    Route::get('/tours/{tour}/documents/{document}/download', [TripDocumentController::class, 'download'])
+        ->name('tours.documents.download');
+
+    // Who may open it. A grant is explicit and it can be taken back.
+    Route::post('/tours/{tour}/documents/{document}/share', [TripDocumentController::class, 'share'])
+        ->middleware('throttle:documents')
+        ->name('tours.documents.share');
+    Route::delete('/tours/{tour}/documents/{document}/share/{user}', [TripDocumentController::class, 'unshare'])
+        ->name('tours.documents.unshare');
+
+    // ---- Offline access -----------------------------------------------
+    //
+    // The trip's plan, in a shape the client may cache.
+    //
+    // The **server** decides what may be cached: the itinerary, the
+    // places, the tasks, the checklist, and the non-sensitive
+    // documents the traveller asked for. A passport scan is never in
+    // the bundle, and the client is not asked to filter one out — the
+    // bundle never contains it in the first place.
+    Route::get('/tours/{tour}/offline', [TripOfflineController::class, 'show'])
+        ->name('tours.offline.show');
+    Route::post('/tours/{tour}/offline/sync', [TripOfflineController::class, 'sync'])
+        ->name('tours.offline.sync');
+    Route::get('/tours/{tour}/offline/status', [TripOfflineController::class, 'status'])
+        ->name('tours.offline.status');
+    Route::delete('/tours/{tour}/offline', [TripOfflineController::class, 'destroy'])
+        ->name('tours.offline.destroy');
 
     // Who is helping to plan the trip.
     Route::post('/tours/{tour}/planners', [TripPlannerController::class, 'store'])
@@ -312,6 +413,86 @@ Route::middleware('auth')->group(function () {
     Route::patch('/moderation/accommodation-reports/{report}', [AccommodationAdminController::class, 'resolveReport'])
         ->name('moderation.accommodation-reports.update');
 
+    // ---- Local tour guides ----------------------------------------------
+    //
+    // Sending a guide a request. A request is **not** a booking: no
+    // payment moves, nothing is reserved, and the status says exactly
+    // what has happened.
+    Route::post('/guides/{guide}/requests', [GuideController::class, 'storeRequest'])
+        ->middleware('throttle:guide-requests')
+        ->name('guides.requests.store');
+
+    // Reporting a guide, or raising a dispute about a job.
+    Route::post('/guides/{guide}/reports', [GuideReportController::class, 'store'])
+        ->middleware('throttle:reports')
+        ->name('guides.reports.store');
+
+    // The traveller's own requests. Only they and the guide may see a
+    // request.
+    Route::get('/my-guide-requests', [GuideRequestController::class, 'index'])
+        ->name('guides.requests.index');
+    Route::get('/my-guide-requests/{bookingRequest}', [GuideRequestController::class, 'show'])
+        ->name('guides.requests.show');
+    Route::post('/my-guide-requests/{bookingRequest}/cancel', [GuideRequestController::class, 'cancel'])
+        ->middleware('throttle:guide-requests')
+        ->name('guides.requests.cancel');
+    Route::post('/my-guide-requests/{bookingRequest}/complete', [GuideRequestController::class, 'complete'])
+        ->name('guides.requests.complete');
+    Route::post('/my-guide-requests/{bookingRequest}/review', [GuideRequestController::class, 'storeReview'])
+        ->middleware('throttle:guide-requests')
+        ->name('guides.requests.review.store');
+
+    // ---- The guide's own side -------------------------------------------
+    //
+    // A guide may edit their own listing and nothing else. They may not
+    // approve it, and they may not mark their own rate as checked —
+    // that check is a moderator's job.
+    Route::get('/my-guides', [GuideOwnerController::class, 'index'])
+        ->name('guides.owner.index');
+    Route::get('/my-guides/{guide}', [GuideOwnerController::class, 'show'])
+        ->name('guides.owner.show');
+    Route::patch('/my-guides/{guide}', [GuideOwnerController::class, 'update'])
+        ->name('guides.owner.update');
+    Route::post('/my-guides/{guide}/services', [GuideOwnerController::class, 'storeService'])
+        ->name('guides.owner.services.store');
+    Route::patch('/my-guides/{guide}/services/{service}', [GuideOwnerController::class, 'updateService'])
+        ->name('guides.owner.services.update');
+    Route::delete('/my-guides/{guide}/services/{service}', [GuideOwnerController::class, 'destroyService'])
+        ->name('guides.owner.services.destroy');
+    Route::post('/my-guides/{guide}/requests/{bookingRequest}/accept', [GuideOwnerController::class, 'acceptRequest'])
+        ->name('guides.owner.requests.accept');
+    Route::post('/my-guides/{guide}/requests/{bookingRequest}/decline', [GuideOwnerController::class, 'declineRequest'])
+        ->name('guides.owner.requests.decline');
+
+    // ---- The moderator's side -------------------------------------------
+    //
+    // Approving a listing and checking a rate are moderator-only. A
+    // guide cannot do either, or the check would be worth nothing.
+    Route::get('/moderation/guides', [GuideAdminController::class, 'index'])
+        ->name('moderation.guides.index');
+    Route::get('/moderation/guide-reports', [GuideAdminController::class, 'reports'])
+        ->name('moderation.guide-reports.index');
+    Route::get('/moderation/guide-reviews', [GuideAdminController::class, 'reviews'])
+        ->name('moderation.guide-reviews.index');
+    Route::post('/moderation/guides', [GuideAdminController::class, 'store'])
+        ->name('moderation.guides.store');
+    Route::post('/moderation/guides/{guide}/approve', [GuideAdminController::class, 'approve'])
+        ->name('moderation.guides.approve');
+    Route::post('/moderation/guides/{guide}/unapprove', [GuideAdminController::class, 'unapprove'])
+        ->name('moderation.guides.unapprove');
+    Route::post('/moderation/guides/{guide}/verify-rate', [GuideAdminController::class, 'verifyRate'])
+        ->name('moderation.guides.verify-rate');
+    Route::post('/moderation/guides/{guide}/unverify-rate', [GuideAdminController::class, 'unverifyRate'])
+        ->name('moderation.guides.unverify-rate');
+    Route::delete('/moderation/guides/{guide}', [GuideAdminController::class, 'destroy'])
+        ->name('moderation.guides.destroy');
+    Route::post('/moderation/guide-services/{service}/verify-price', [GuideAdminController::class, 'verifyServicePrice'])
+        ->name('moderation.guide-services.verify-price');
+    Route::patch('/moderation/guide-reports/{report}', [GuideAdminController::class, 'resolveReport'])
+        ->name('moderation.guide-reports.update');
+    Route::patch('/moderation/guide-reviews/{review}', [GuideAdminController::class, 'toggleReview'])
+        ->name('moderation.guide-reviews.update');
+
     // The traveller's own emergency contacts. Private to them. The form
     // lives on the profile page, so this address leads there rather
     // than to a second copy of the same list.
@@ -424,6 +605,38 @@ Route::middleware('auth')->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
+});
+
+// The notification centre. Everything here is the person's own rows —
+// the controller scopes every query by the signed-in id.
+Route::middleware('auth')->group(function () {
+    Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications.index');
+    // The bell's own feed. Plain JSON, on its own route — the page
+    // above answers with the Inertia shell, and mixing the two shapes
+    // on one route is how a bell ends up reading `page.props` from a
+    // JSON body and showing nothing.
+    Route::get('/notifications/list', [NotificationController::class, 'list'])->name('notifications.list');
+    Route::get('/notifications/preferences', [NotificationController::class, 'preferences'])
+        ->name('notifications.preferences');
+    Route::patch('/notifications/preferences', [NotificationController::class, 'updatePreferences'])
+        ->name('notifications.preferences.update');
+    Route::patch('/notifications/{notification}/read', [NotificationController::class, 'read'])
+        ->name('notifications.read');
+    Route::patch('/notifications/read-all', [NotificationController::class, 'readAll'])
+        ->name('notifications.read-all');
+});
+
+// The person's own subscription, and the receipts. Starting a plan
+// starts a trial — nothing is charged, and no paid access is unlocked
+// by the request. The paid access comes from the provider's verified
+// callback.
+Route::middleware('auth')->group(function () {
+    Route::get('/billing/subscription', [BillingController::class, 'subscription'])
+        ->name('billing.subscription');
+    Route::post('/billing/subscribe', [BillingController::class, 'subscribe'])
+        ->name('billing.subscribe');
+    Route::post('/billing/cancel', [BillingController::class, 'cancel'])
+        ->name('billing.cancel');
 });
 
 // Chat. Every route checks that the person is a member of the room.

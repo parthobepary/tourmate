@@ -41,6 +41,12 @@ const tabs = computed(() => [
         icon: 'M3 21h18M5 21V8l7-5 7 5v13M9 21v-6h6v6',
     },
     {
+        label: 'Guides',
+        href: route('guides.index'),
+        active: route().current('guides.index', 'guides.show'),
+        icon: 'M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z',
+    },
+    {
         label: 'Panel',
         href: route('dashboard'),
         active: route().current('dashboard'),

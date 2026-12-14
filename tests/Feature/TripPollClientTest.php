@@ -132,16 +132,27 @@ class TripPollClientTest extends TestCase
     }
 
     /**
-     * The bell listens for the poll notification.
+     * The bell listens for **one** event — the notification event.
+     *
+     * The poll notification is written down as a row like every other
+     * one, so the bell does not need a name of its own for it. If it
+     * still listened for the poll event, the same row would arrive
+     * twice and be shown twice.
      */
-    public function test_the_bell_listens_for_the_poll_notification(): void
+    public function test_the_bell_listens_for_the_notification_event(): void
     {
         $source = $this->source('Composables/useNotifications.js');
 
         $this->assertStringContainsString(
+            "'.notification.created'",
+            $source,
+            'The bell does not listen for the notification event.',
+        );
+
+        $this->assertStringNotContainsString(
             "'trip.poll.created'",
             $source,
-            'The bell does not listen for the poll notification.',
+            'The bell must not listen for the poll event any more.',
         );
     }
 }

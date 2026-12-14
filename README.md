@@ -29,6 +29,10 @@ Built with Laravel 13, Inertia, Vue 3 and Tailwind, with Laravel Reverb for real
 | 6 (roadmap) | Travel safety — check-ins, location sharing, SOS, emergency numbers | ✅ done |
 | 7 (roadmap) | Weather, maps & place discovery | ✅ done |
 | 8 (roadmap) | Hotel, resort & accommodation discovery | ✅ done |
+| 9 (roadmap) | Local tour guide marketplace | ✅ done |
+| 10 (roadmap) | Travel documents & offline access | ✅ done |
+| 11 (roadmap) | Notifications & engagement | ✅ done |
+| 12 (roadmap) | Subscription & monetization | ✅ done |
 
 The full spec, schema and phase-by-phase task lists live in [PLAN.md](PLAN.md).
 
@@ -107,6 +111,66 @@ channels, conventions and known gaps — is recorded in
 **A sponsored listing is labelled, and an unapproved listing is invisible.** A sponsored property always carries the label, so it is never dressed up as an organic result. An unapproved listing is not in the search and a direct link to it is a **404**, not a 403 — a 403 would tell you it exists.
 
 **A budget filter cannot rule out a price nobody knows.** A listing with no checked price is not hidden by the budget filter; it is "unknown", which is a different thing from "cheap".
+
+**A local guide is a marketplace for words, not a certification of people.** `/guides` is the search — destination, language, speciality, experience and budget, with the filters in the URL. There is no "verified guide" badge anywhere in the app, no background-check flag and no identity check: approving a listing means the guide's own words may be shown to travellers, and the moderation queue and the guide's own dashboard both say so out loud.
+
+**A guide's rate is shown only when a moderator has checked it.** A guide who has not been asked for their rate shows **"Rate not checked yet"**, and a budget filter cannot rule them out — an unknown rate is not a cheap rate. The guide edits their own listing, and the moment they change the rate it goes **back into the queue**, while an edit that leaves the rate alone keeps the check. A guide can never approve their own listing or mark their own rate as checked.
+
+**A guide's contact details are not public.** They are not part of the listing at all — the server sends them only to the guide themselves, to a moderator, or to a traveller whose request the guide has **accepted**. Before that they never leave the server.
+
+**A request is a request, not a booking.** A traveller asks a guide to show them around; nothing is charged and nothing is reserved, so there is no confirmation code, no reference and no payment anywhere in the schema. The traveller can cancel with a reason, the guide can accept or decline with a reply, and **every change is recorded** so the history can be read back on the request page.
+
+**A review means somebody was looked after.** A review points at a **completed** request — a declined, cancelled or never-answered request earns nothing, and a guide can neither complete their own job nor review themselves, because completion is exactly what earns the review.
+
+**A thing you may not find is a 404, not a 403.** An unapproved guide, a request addressed to another guide, a request that is not yours to answer — all 404, because a 403 would tell you it exists somewhere.
+
+**A trip has a vault, and the file has no public address.** The tickets, bookings, vouchers and passports go into the trip's document vault. The file is written to the **private** disk — it has no URL anybody could guess, and the public disk is never written to. The list carries no path and no link to leak, and the file is only ever served through a route that checks who is asking, **every single time**. A link that worked once does not keep working.
+
+**A passport is never cached on a device, and it is not a setting.** An identity document is sensitive **by what it is**, not by a flag somebody remembered to tick: the category decides it, the server derives it, and the browser's "save for offline" checkbox is switched off for that category. The offline bundle filters on it again, so the rule holds even if a row was written straight into the database.
+
+**Only the person who put a document there may take it away or share it.** The people on the trip may read it; the uploader may remove it — and the file goes with the row, so a passport scan is not left on the disk where nobody can reach it and nobody can delete. A grant can be taken back, and the grant row records who was given access and who gave it.
+
+**An id in the browser cannot be smuggled into a grant.** The share form sends user ids, so the server intersects them with the people actually on the trip. An id for somebody else is dropped before it reaches the database.
+
+**The offline bundle holds the plan, never the identity.** With no signal, the traveller's phone keeps a copy of the trip — the days, the places, the tasks, the checklist, and the metadata of the documents marked for offline. The **server decides** what may be in it, and the phone only ever receives what the server decided.
+
+**The server owns the expiry, and a stale bundle says so.** A bundle is fresh for 72 hours; the client never sends an expiry, and the server works out when the copy on the phone goes stale. A stale plan is still shown — a stale plan is better than no plan — but it is labelled with the time it was made, so nobody acts on it believing it is today's. A bundle made before the plan changed is **behind**, and the page says that too rather than letting it pass as current.
+
+**A sign-out throws the bundle away.** The server forgets that this traveller holds a copy, so the next device does not inherit a "synced" claim that is not true of it. Somebody else's bundle is left alone.
+
+**The bell reads rows, not a list in the page.** Until now the notifications lived in the browser and a refresh threw them away — a person who closed the tab never found out that their application had been accepted. Every notification is now **written down when the thing happens**, and the bell reads those rows. The websocket is an addition, not the source: a browser that was asleep still sees everything once the page loads. The full list lives at `/notifications`, with a filter per category.
+
+**One event, one notification.** The key that makes a notification unique is built from the recipient, the kind of thing and what it was about — so the same application cannot be announced twice, but the same person applying to two different trips can, and two people liking the same post each get their own. A retried write is caught by the unique index and **dropped**, not turned into a duplicate.
+
+**Silence has to be a decision somebody made.** Every category is on by default, and a category added later is on for everybody — including the people who were not there when it was added. A traveller who has never opened the settings page must not be silently missing an application, a message or an SOS. The settings page has two switches per category: **in the app** and **by email**, and it never silences a category by accident — one the form did not carry keeps its default.
+
+**A notification carries no private content.** A chat notification says "Rafi Ahmed sent a message in the group chat" — never the message. A comment notification says "somebody commented on your post" — never the comment. The email carries the same sentence and no more, because an email reaches a phone that is not looking at the app, and it must not become the place where the private detail leaks. Nobody is told about their own action.
+
+**The email is sent once, and a mail server that is down loses nothing.** The mail is queued, so a slow server never holds up the action that caused it. A stamp is written when the mail goes out, so a job that runs twice sends nothing the second time; and the stamp is written *after* the send, so a job that dies in between is retried and sends once more rather than never sending at all. If the mail never goes out, the notification is still there and the bell still shows it.
+
+**A broken websocket does not break the action.** The broadcast is a courtesy. A person who liked a post should not get an error screen because a socket was down, so the failure is written down and not thrown.
+
+**A thing you may not find is a 404, not a 403.** Somebody else's notification is not found — a 403 would confirm that it is there. You only ever see your own rows, and "mark all read" leaves another person's notification alone.
+
+**Web push is not here, and the app does not pretend it is.** The bell and the email are the whole story.
+
+**The plans live in a config file, not a table.** A traveller does not create a plan, edit a plan or delete a plan — so `config/plans.php` holds them, and a stray SQL statement cannot quietly change what somebody is entitled to. The pricing page and the server-side check read the **same** limits from the **same** place, so the page cannot promise more than the check allows.
+
+**"No limit" and "the feature is off" are not the same value.** A `null` limit means unlimited; a `0` means the feature is off on that plan. The two are never coerced into each other — a plan with no trip limit can make a hundredth trip, and a plan with a trip limit of zero cannot make one.
+
+**The limits are enforced on the server, at every write point.** Trips, photos per trip, documents per trip, property listings and the size of the group are all checked in the controller or the form request, never in the browser. A request that goes over the limit is refused and leaves nothing half-made behind.
+
+**Paid access is never unlocked by a browser.** Asking for Premium starts a **trial**, which costs nothing and records a price of `0` — a success redirect proves nothing. The paid features come from the provider's **verified** callback and nowhere else.
+
+**A callback that cannot be verified is refused, and nothing is written.** The signature is checked against the **raw** body — a signature made over a re-encoded body does not match — and with no secret configured, nothing is believed at all. A refused callback is not even recorded, because an unverified callback is not evidence of anything.
+
+**Every event is applied at most once.** The provider's own event id is unique in the ledger, and the write happens inside a transaction that checks for it first, so a callback delivered twice changes nothing the second time.
+
+**Every outcome is written down.** An event that was applied, one that had been seen before, one that was ignored, one that failed — all of them are rows, with the provider's payload kept verbatim. The ledger is the answer to *what did the provider say, and what did we do about it*.
+
+**A cancelled subscription keeps the features until the period that was paid for ends.** They paid for it; the cancellation stops the *next* period, not the one they already have. A failed payment starts a **fourteen-day grace period** and says how many days are left. A **refund ends the subscription** — the money came back, so the features go.
+
+**The app ships with a provider that moves no money.** The billing layer is complete — the contract, the webhook, the idempotency and the ledger are all there — but the business and legal terms are not settled, and a checkout that takes a card before they are is worse than no checkout. Wiring a real gateway is one class and one secret.
 
 ## Design
 
@@ -210,6 +274,17 @@ The operators are Green Line, Shohoz, BD Tickets, Chokrojan, Akash Travels, New 
 
 **The other three — Nagorik, Shyamoli NR and T Bengal Express — do not sell tickets online.** They are booked at the counter, so the button becomes **Call** and dials the operator's number instead of linking to a page that does not exist. A link that 404s is worse than no link.
 
+### The billing provider — optional
+
+The app works fully without one. The default provider **moves no money**: it starts a trial, verifies a signed callback and cancels locally. The pricing page says so rather than showing a checkout that would take a card.
+
+```
+BILLING_PROVIDER=manual
+BILLING_SECRET=
+```
+
+Without a secret, **nothing is believed** — a callback that cannot be verified is refused and nothing is written. A real provider is a class that implements `App\Contracts\BillingProvider`; the webhook, the idempotency and the ledger are already in place.
+
 ### The AI bus ranker — optional
 
 The bus page works fully without it. Without an API key the ranking panel is simply hidden and the plain catalogue search is all you get.
@@ -287,7 +362,7 @@ The two sets of variables have different jobs. `REVERB_*` is where **Laravel** r
 php artisan test
 ```
 
-674 tests, 4102 assertions.
+874 tests, 5010 assertions.
 
 ## Notes
 
@@ -310,6 +385,12 @@ php artisan test
 - **Blank repeater rows shift the error indices.** Laravel's error keys are positional (`checklist.0.title`), so the client and the server must prune blank rows **identically** — the client before submitting, the server in `prepareForValidation()`.
 - **A lone `File` does not survive `cloneDeep`.** Lodash mangles a `File` as a direct value but preserves one nested in an array, so a file field must start as `[]` and the array is always replaced, never mutated in place.
 - **Load a relation before you broadcast it.** `MessageSent` fired right after `create()`, before the attachments were loaded, so the sender's own browser showed no photos until a reload.
+- **A model named `AppNotification` resolves to `app_notifications`.** The table is called `notifications`, so the model says `protected $table = 'notifications';` rather than leaving it to the guesswork.
+- **`notify()` takes a Notification, not a Mailable.** Passing a Mailable to `$user->notify()` raises `Call to undefined method NotificationMail::via()`. A mail is sent through `Mail::to($user->email)->send($mailable)`.
+- **A mailable inside a queued job must not implement `ShouldQueue` itself.** The job is already the queued thing; a mailable that queues itself gets queued a second time and the mail sits behind the job instead of going out.
+- **The bell's feed is a JSON route of its own.** The page answers with the Inertia shell, and a bell that reads `page.props` from a JSON body shows nothing. `/notifications/list` is plain JSON, on a separate route.
+- **One broadcast event for the whole notification centre.** The bell listens for `.notification.created` and reads the row. Listening for one event per kind of thing meant a row that arrived under two names was added twice.
+- **The model names its relations `author` and `travelPost`, not `user` and `post`.** Reading `$post->user` on a `TravelPost` returns `null` and the notification is silently never written.
 - **A fixed bottom bar would cover the chat composer.** The chat room's height chain is `h-dvh` → `flex flex-col overflow-hidden` → `main` is `min-h-0 flex-1` → the scroller is `min-h-0 flex-1 overflow-y-auto` → the composer is `shrink-0`. The mobile tab bar is therefore a **flex sibling of `<main>`**, never `position: fixed`.
 - **`getQueryLog()` accumulates.** A two-phase query-count test has to call `flushQueryLog()` before each `enableQueryLog()`, or the second measurement includes the first.
 - **A template ref cannot be a dotted path.** `ref="sectionRefs.checklist"` never binds — each ref needs its own declaration, or the chip row highlights a chip but never opens its section.
@@ -375,3 +456,18 @@ php artisan test
 - **`preserveState: true` freezes the component's props, but not the page's.** A button that reads the prop it was built with never changes. The card keeps its own copy of the like and the count, and reads the server's answer back out of `page.props`.
 - **A pagination component that is bound to one kind of list breaks every other page.** `PaginationLinks.vue` took a prop called `trips`, so the feed — which passed `posts` — gave it nothing, and the page threw on `last_page` of `undefined`. The prop is `paginator`: it is any paginator, and it is named for what it is.
 - **The demo seed has to cover every board the trip pages show.** The budget board and the expense board are two different things — one says what the trip is expected to cost, the other what has been paid. With only the budget seeded, the trip page showed an empty ledger and the balances had nothing to settle.
+- **A file has no address if it is on the private disk.** The `private` disk is `local` rooted at `storage/app/private` with `serve => false`, so `Storage::url()` on it would produce a path to nowhere. A document is fetched through the download route, which re-checks who is asking on every request.
+- **The `dimensions` rule only applies to an image.** A PDF has no pixel dimensions, so applying the rule to every file refuses every ticket. `Rule::when($this->fileIsImage(), ['dimensions:...'], [])` applies it to the images and leaves the size limit on everything.
+- **A row without its file is a 404, not a broken download.** The disk can be wiped and a restore can fail, so `fileExists()` asks the disk rather than assuming from the row.
+- **Deleting a document has to delete the file with it.** The row going is not enough — the file would sit on the private disk forever, holding a passport scan nobody can reach and nobody can remove.
+- **A pivot named for a model does not have to be named for it.** `TripDocumentAccess` resolves to `trip_document_accesses`, but the table is `trip_document_access`, so the model states its table explicitly.
+- **`toDiffForHumans()` does not exist.** Carbon's method is `diffForHumans()`, and the repo writes its own wording instead — a formatter would change the label with the locale.
+- **The client is not trusted with a safety timer.** The offline bundle's expiry is the server's to set: the client sends a revision and nothing else, and the server writes down when the copy goes stale.
+- **A `null` limit and a `0` limit are different values.** `Plans::limit()` returned `(int) $value` for anything that was not a bool or an int, so a config `null` — "no limit" — came back as `0` — "the feature is off". Premium was then treated as unable to make a fourth trip. The config value is returned untouched when it is `null`.
+- **A payment event for somebody with no subscription unlocked nothing.** The event was applied and marked *ignored* because there was no row to change — so a real first payment would leave the person on the free plan while the app held their money. The event creates the row: the provider saying "they paid" is what the subscription row records.
+- **A signature is checked against the raw body.** `postJson()` cannot post one — it requires an array — so the webhook tests use `$this->call('POST', $uri, [], [], [], $server, $rawBody)`. A signature made over a re-encoded body must not match.
+- **`hash_equals()` and a case-insensitive header lookup.** The provider looks the signature up as `x-billing-signature`; the header arrives as `X-Billing-Signature`. The comparison is constant-time, because a webhook signature compared with `==` leaks it.
+- **The idempotency key is a unique index, not a convention.** `provider_event_id` is unique on `billing_events`, and the check is repeated inside the transaction — the first check happens before the other writer commits.
+- **A trial records a price of `0`.** `StartSubscription` wrote the plan's price onto the row, which would say the person was charged for something they were not.
+- **A cancelled subscription does not move `ends_at`.** The period the person paid for is still theirs; the cancellation stops the *next* one. `isPaid()` checks both the status and `ends_at`, which is why a cancelled subscription keeps the features until the period runs out.
+- **An event about somebody who does not exist is kept, not failed.** The ledger row's `user_id` is only written for a person who is actually there, so a deleted account or a stale provider id does not raise a foreign-key error — the event is still evidence.

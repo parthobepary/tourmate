@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\CheckPlanLimit;
 use App\Models\AccommodationListing;
 use App\Models\AccommodationProvider;
 use Illuminate\Http\RedirectResponse;
@@ -114,9 +115,20 @@ class AccommodationProviderController extends Controller
      * A new listing starts **unapproved**. It does not appear in the
      * search until a moderator has checked it.
      */
-    public function storeListing(Request $request, AccommodationProvider $provider): RedirectResponse
-    {
+    public function storeListing(
+        Request $request,
+        AccommodationProvider $provider,
+        CheckPlanLimit $checkLimit,
+    ): RedirectResponse {
         $this->authorize('createListing', $provider);
+
+        // The plan's limit on property listings, checked on the server
+        // before anything is written.
+        $listings = $provider->listings()->count();
+
+        if (! $checkLimit->allows($request->user(), 'accommodation_listings', $listings)) {
+            return back()->with('error', $checkLimit->message($request->user(), 'accommodation_listings', $listings));
+        }
 
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:200'],

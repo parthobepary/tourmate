@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\BusBooking;
+use App\Models\GuideBookingRequest;
 use App\Models\Interest;
 use App\Models\TourPlan;
 use Illuminate\Http\Request;
@@ -74,11 +75,30 @@ class DashboardController extends Controller
             ->get()
             ->map(fn (BusBooking $booking): array => $booking->toPanelArray());
 
+        // The guide requests this traveller has sent. The guide and the
+        // service are loaded up front, so the panel does not run a query
+        // per request.
+        $guideRequests = GuideBookingRequest::query()
+            ->where('user_id', $user->id)
+            ->with(['guide:id,name,slug', 'service:id,title'])
+            ->latest()
+            ->limit(10)
+            ->get()
+            ->map(fn (GuideBookingRequest $bookingRequest): array => [
+                'id' => $bookingRequest->id,
+                'status' => $bookingRequest->status,
+                'status_label' => GuideBookingRequest::statusLabels()[$bookingRequest->status] ?? $bookingRequest->status,
+                'travel_date' => $bookingRequest->travel_date?->toDateString(),
+                'guide' => $bookingRequest->guide?->toSearchArray(),
+                'service' => $bookingRequest->service?->title,
+            ]);
+
         return Inertia::render('Dashboard', [
             'myTrips' => $trips,
             'interestsSent' => $sent,
             'interestsReceived' => $received,
             'bookings' => $bookings,
+            'guideRequests' => $guideRequests,
         ]);
     }
 }

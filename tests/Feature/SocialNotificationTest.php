@@ -189,25 +189,37 @@ class SocialNotificationTest extends TestCase
     }
 
     /**
-     * The browser has to listen for the same names the server sends, or
-     * the notifications never arrive.
+     * The browser has to listen for the event the server sends.
+     *
+     * It used to listen for one event per kind of thing — `post.liked`,
+     * `user.followed` and so on. Now the notification is **written down**
+     * in one place and one event says "a row appeared", so the browser
+     * listens for that single event and reads the row.
      */
-    public function test_the_browser_listens_for_every_social_event(): void
+    public function test_the_browser_listens_for_the_notification_event(): void
     {
         $composable = file_get_contents(
             resource_path('../resources/js/Composables/useNotifications.js')
         );
 
+        $this->assertStringContainsString(
+            "'.notification.created'",
+            $composable,
+            'The browser must listen for the notification event.'
+        );
+
+        // And it must not still be listening for the old per-kind
+        // events, or it would add the same row twice.
         foreach ([
             'post.liked',
             'post.commented',
             'user.followed',
             'user.mentioned',
         ] as $name) {
-            $this->assertStringContainsString(
-                $name,
+            $this->assertStringNotContainsString(
+                "'.".$name."'",
                 $composable,
-                'The browser must listen for '.$name.'.'
+                'The browser must not listen for '.$name.' any more.'
             );
         }
     }

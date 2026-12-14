@@ -37,13 +37,36 @@ class NotificationChannelTest extends TestCase
         );
     }
 
-    public function test_the_browser_listens_for_the_event_names_the_server_sends(): void
+    /**
+     * The browser listens for **one** event, not one per kind of thing.
+     *
+     * The notification is written down in one place, and the event says
+     * "a row appeared" — the browser then reads the row. The old
+     * per-kind events are gone, so the browser must not still be
+     * listening for them: a row that arrived under two names would be
+     * added to the list twice.
+     */
+    public function test_the_browser_listens_for_the_notification_event(): void
     {
         $composable = file_get_contents(
             resource_path('../resources/js/Composables/useNotifications.js')
         );
 
-        $this->assertStringContainsString('interest.received', $composable);
-        $this->assertStringContainsString('interest.accepted', $composable);
+        $this->assertStringContainsString(
+            "'.notification.created'",
+            $composable,
+            'The browser must listen for the notification event.'
+        );
+
+        foreach ([
+            'interest.received',
+            'interest.accepted',
+        ] as $name) {
+            $this->assertStringNotContainsString(
+                "'.".$name."'",
+                $composable,
+                'The browser must not listen for '.$name.' any more.'
+            );
+        }
     }
 }

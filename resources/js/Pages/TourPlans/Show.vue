@@ -520,6 +520,31 @@ function withdraw() {
                     </div>
                 </Card>
 
+                <!-- The trip's private vault. The files are on the
+                     server's private disk, so they have no public
+                     address — only the people on the trip may open
+                     them. -->
+                <Card v-if="can_participate">
+                    <div class="flex flex-wrap items-center justify-between gap-4">
+                        <div>
+                            <h2 class="section-title">Documents</h2>
+
+                            <p class="mt-1 text-sm text-ink-muted">
+                                The trip's tickets, bookings and
+                                confirmations, kept for the people on
+                                it.
+                            </p>
+                        </div>
+
+                        <Link
+                            :href="route('tours.documents.index', tour.slug)"
+                            class="btn-secondary"
+                        >
+                            Open the vault
+                        </Link>
+                    </div>
+                </Card>
+
                 <!-- The board. Anything on the trip can be ticked off. -->
                 <TripChecklist
                     :items="liveChecklist"

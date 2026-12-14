@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\CheckPlanLimit;
 use App\Actions\StartConversation;
 use App\Actions\StoreTourCover;
 use App\Actions\StoreTourPhoto;
@@ -70,7 +71,17 @@ class TourPlanController extends Controller
         StoreTourPhoto $storePhoto,
         SyncTourContent $syncContent,
         StartConversation $startConversation,
+        CheckPlanLimit $checkLimit,
     ): RedirectResponse {
+        // The plan's limit on trips, checked on the server before
+        // anything is written. A refused request leaves no half-made
+        // trip behind.
+        $trips = $request->user()->tourPlans()->count();
+
+        if (! $checkLimit->allows($request->user(), 'trips', $trips)) {
+            return back()->with('error', $checkLimit->message($request->user(), 'trips', $trips));
+        }
+
         $data = $request->tripData();
 
         if ($request->hasFile('cover_image')) {
@@ -86,7 +97,7 @@ class TourPlanController extends Controller
         $syncContent($tourPlan, $request->validated());
 
         // The gallery.
-        $this->storePhotos($request, $tourPlan, $storePhoto);
+        $this->storePhotos($request, $tourPlan, $storePhoto, $checkLimit);
 
         // The trip gets its group chat straight away, so the planner can
         // start talking to the travellers as they are accepted.
@@ -423,6 +434,7 @@ class TourPlanController extends Controller
         StoreTourCover $storeCover,
         StoreTourPhoto $storePhoto,
         SyncTourContent $syncContent,
+        CheckPlanLimit $checkLimit,
     ): RedirectResponse {
         $this->authorize('update', $tour);
 
@@ -444,7 +456,7 @@ class TourPlanController extends Controller
 
         $syncContent($tour, $request->validated());
 
-        $this->storePhotos($request, $tour, $storePhoto);
+        $this->storePhotos($request, $tour, $storePhoto, $checkLimit);
 
         return Redirect::route('tours.show', $tour->slug);
     }
@@ -455,8 +467,12 @@ class TourPlanController extends Controller
      * The gallery is replaced rather than merged, so removing a photo on
      * the form removes it from the trip.
      */
-    private function storePhotos(TourPlanRequest $request, TourPlan $tour, StoreTourPhoto $storePhoto): void
-    {
+    private function storePhotos(
+        TourPlanRequest $request,
+        TourPlan $tour,
+        StoreTourPhoto $storePhoto,
+        CheckPlanLimit $checkLimit,
+    ): void {
         $files = $request->file('photos', []);
 
         if (! is_array($files)) {
@@ -468,6 +484,13 @@ class TourPlanController extends Controller
         $keep = [];
 
         foreach (array_values($files) as $index => $file) {
+            // The plan's limit on photos per trip, checked on the
+            // server. The count is the trip's own photos, not the
+            // person's, because the limit is per trip.
+            if (! $checkLimit->allows($tour->user, 'photos_per_trip', $tour->photos()->count())) {
+                break;
+            }
+
             $path = $storePhoto($file);
 
             $photo = $tour->photos()->create([

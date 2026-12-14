@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\Notify;
+use App\Actions\RecordNotification;
 use App\Actions\StorePostPhoto;
 use App\Events\PostCommented;
 use App\Events\PostLiked;
@@ -218,6 +220,9 @@ class TravelPostController extends Controller
             $post->increment('likes_count');
 
             broadcast(new PostLiked($like))->toOthers();
+
+            // And it is written down, so it survives a refresh.
+            (new Notify(app(RecordNotification::class)))->postLiked($post, $request->user());
         }
 
         return back();
@@ -378,6 +383,13 @@ class TravelPostController extends Controller
                 context: 'in a post',
                 url: route('posts.show', $post->id),
             ))->toOthers();
+
+            // And it is written down, so it survives a refresh.
+            (new Notify(app(RecordNotification::class)))->userMentioned(
+                $mentioned,
+                $request->user(),
+                route('posts.show', $post->id),
+            );
         }
     }
 

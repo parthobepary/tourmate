@@ -27,6 +27,10 @@ const props = defineProps({
         type: Array,
         default: () => [],
     },
+    guideRequests: {
+        type: Array,
+        default: () => [],
+    },
 });
 
 const pendingReceived = computed(() =>
@@ -151,11 +155,80 @@ const pendingReceived = computed(() =>
                     </ul>
                 </section>
 
+                <!-- The guides this traveller has asked. -->
+                <section>
+                    <div class="flex flex-wrap items-center justify-between gap-4">
+                        <h3 class="section-title text-lg">Your guide requests</h3>
+
+                        <Link
+                            :href="route('guides.requests.index')"
+                            class="inline-flex min-h-[2rem] items-center text-sm font-medium text-brand-700 hover:text-brand-800"
+                        >
+                            See them all
+                        </Link>
+                    </div>
+
+                    <EmptyState
+                        v-if="guideRequests.length === 0"
+                        class="mt-4"
+                        title="You haven't asked a guide yet"
+                        description="Ask a local guide to show you around. A request is not a booking — nothing is charged and nothing is reserved."
+                    >
+                        <Link :href="route('guides.index')" class="btn-primary">
+                            Find a guide
+                        </Link>
+                    </EmptyState>
+
+                    <ul
+                        v-else
+                        class="mt-4 divide-y divide-line overflow-hidden rounded-card bg-surface-card shadow-card"
+                    >
+                        <li
+                            v-for="request in guideRequests"
+                            :key="request.id"
+                            class="flex flex-wrap items-center gap-4 p-4"
+                        >
+                            <div class="min-w-0 flex-1">
+                                <Link
+                                    :href="route('guides.show', request.guide?.slug)"
+                                    class="block py-1 font-medium text-ink hover:text-brand-800 hover:underline"
+                                >
+                                    {{ request.guide?.name ?? 'A guide' }}
+                                </Link>
+
+                                <p class="text-xs text-ink-muted">
+                                    <template v-if="request.service">
+                                        {{ request.service }}
+                                    </template>
+
+                                    <template v-if="request.travel_date">
+                                        · {{ request.travel_date }}
+                                    </template>
+                                </p>
+                            </div>
+
+                            <span
+                                :class="[
+                                    'pill shrink-0',
+                                    request.status === 'accepted'
+                                        ? 'bg-success-50 text-success-700 ring-success-100'
+                                        : request.status === 'requested'
+                                          ? 'bg-amber-50 text-amber-700 ring-amber-100'
+                                          : request.status === 'declined'
+                                            ? 'bg-danger-50 text-danger-700 ring-danger-100'
+                                            : 'bg-surface-sunken text-ink-muted ring-line',
+                                ]"
+                            >
+                                {{ request.status_label }}
+                            </span>
+                        </li>
+                    </ul>
+                </section>
+
                 <!-- Applications waiting for an answer. -->
                 <section
                     v-if="pendingReceived.length > 0"
-                >
-                    <h3 class="section-title text-lg">
+                >                    <h3 class="section-title text-lg">
                         People waiting to join your trips
                     </h3>
 

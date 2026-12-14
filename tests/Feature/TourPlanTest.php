@@ -5,6 +5,8 @@ namespace Tests\Feature;
 use App\Models\BusBooking;
 use App\Models\BusProvider;
 use App\Models\BusService;
+use App\Models\GuideBookingRequest;
+use App\Models\GuideProfile;
 use App\Models\Interest;
 use App\Models\TourPlan;
 use App\Models\User;
@@ -537,10 +539,11 @@ class TourPlanTest extends TestCase
         $queries = $this->countDashboardQueries($user);
 
         // One query for the trips, one for the planners, one for the
-        // applications sent, one for the applications received and one for
-        // the bus bookings. Without the eager loads this would be a query
-        // per trip and per booking.
-        $this->assertLessThanOrEqual(5, $queries, "The dashboard ran {$queries} queries.");
+        // applications sent, one for the applications received, one for
+        // the bus bookings and one for the guide requests. Without the
+        // eager loads this would be a query per trip, per booking and
+        // per request.
+        $this->assertLessThanOrEqual(6, $queries, "The dashboard ran {$queries} queries.");
     }
 
     public function test_the_dashboard_query_count_does_not_grow_with_the_number_of_rows(): void
@@ -561,6 +564,13 @@ class TourPlanTest extends TestCase
             'provider_id' => $provider->id,
         ]);
 
+        $guide = GuideProfile::factory()->approved()->create();
+
+        GuideBookingRequest::factory()->count(20)->create([
+            'user_id' => $user->id,
+            'guide_profile_id' => $guide->id,
+        ]);
+
         $few = $this->countDashboardQueries($user);
 
         // Twice as many rows of every kind. The count must not move.
@@ -571,6 +581,11 @@ class TourPlanTest extends TestCase
             'user_id' => $user->id,
             'bus_service_id' => $service->id,
             'provider_id' => $provider->id,
+        ]);
+
+        GuideBookingRequest::factory()->count(40)->create([
+            'user_id' => $user->id,
+            'guide_profile_id' => $guide->id,
         ]);
 
         $many = $this->countDashboardQueries($user);
