@@ -1,7 +1,8 @@
 <script setup>
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
-import ChatHero from '@/Pages/Chat/Partials/ChatHero.vue';
+import ChatPreview from '@/Pages/Chat/Partials/ChatPreview.vue';
 import EmptyState from '@/Components/EmptyState.vue';
+import PageHeader from '@/Components/PageHeader.vue';
 import UserAvatar from '@/Components/UserAvatar.vue';
 import { conversationColor } from '@/Composables/avatarColors';
 import { groupTone, isGroup, roomMeta, typeLabel } from '@/Composables/conversationStatus';
@@ -72,16 +73,38 @@ const { groups, matchingRooms, unreadTotal } = useChatGroups(rooms, search);
 
 const isSearching = computed(() => search.value.trim() !== '');
 
-// The room the traveller has open. On a phone there is no room beside
-// the list, so the hero is not shown at all and the first room is the
-// one the panel describes.
-const selectedRoom = computed(() => matchingRooms.value[0] ?? null);
+/**
+ * The room the traveller has open in the panel.
+ *
+ * The panel previews a room, so the traveller picks which one. It
+ * defaults to the first room — the one with the newest activity — so the
+ * panel is never empty on a first visit.
+ */
+const selectedId = ref(null);
+
+const selectedRoom = computed(() => {
+    if (selectedId.value === null) {
+        return matchingRooms.value[0] ?? null;
+    }
+
+    return matchingRooms.value.find((room) => room.id === selectedId.value) ?? null;
+});
+
+/**
+ * Choose a room for the panel.
+ *
+ * The panel is a preview, so choosing a room does not navigate. The room
+ * still opens in a second click, from the panel's own button.
+ */
+function select(room) {
+    selectedId.value = room.id;
+}
 
 /**
  * The preview line of a room.
  *
  * A room with no messages of its own shows what it is instead of the
- * word "No messages yet", which reads like something went wrong.
+ * words "No messages yet", which read like something went wrong.
  */
 function roomPreview(conversation) {
     if (conversation.last_message) {
@@ -99,20 +122,12 @@ function roomPreview(conversation) {
 
     <AuthenticatedLayout>
         <template #header>
-            <div class="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                    <h1 class="page-title">Chat</h1>
-
-                    <p class="mt-1.5 text-sm text-ink-muted">
-                        <template v-if="unreadTotal > 0">
-                            {{ unreadTotal }} unread {{ unreadTotal === 1 ? 'message' : 'messages' }} across your conversations.
-                        </template>
-                        <template v-else>
-                            Every conversation you are part of — trip groups and direct messages.
-                        </template>
-                    </p>
-                </div>
-
+            <PageHeader
+                title="Chat"
+                :description="unreadTotal > 0
+                    ? `${unreadTotal} unread ${unreadTotal === 1 ? 'message' : 'messages'} across your conversations.`
+                    : 'Every conversation you are part of — trip groups and direct messages.'"
+            >
                 <!-- The quick jump to a trip. -->
                 <Link
                     :href="route('tours.create')"
@@ -135,17 +150,25 @@ function roomPreview(conversation) {
 
                     Post a trip
                 </Link>
-            </div>
+            </PageHeader>
         </template>
 
-        <!-- Two columns on a desktop: the rooms on the left, the colourful
-             panel on the right. The panel is sticky rather than fixed, so
-             the page still scrolls as one piece on a phone. -->
-        <div class="lg:grid lg:grid-cols-[minmax(0,1fr)_22rem] xl:grid-cols-[minmax(0,1fr)_26rem]">
+        <!-- The page's own container, the same one every other page uses.
+             The room list and the preview sit side by side inside it. -->
+        <div class="page-body">
+            <div class="mx-auto max-w-6xl page-gutter">
+                <!-- Two columns on a desktop: the rooms on the left, the
+                     preview on the right. The preview is sticky rather than
+                     fixed, so the page still scrolls as one piece on a
+                     phone. -->
+                <div class="lg:grid lg:grid-cols-[minmax(0,1fr)_23rem] xl:grid-cols-[minmax(0,1fr)_26rem] lg:gap-6">
             <!-- The list of rooms. It fills the column it is given, rather
-                 than sitting in a narrow strip of whitespace. -->
+                 than sitting in a narrow strip of whitespace, but the rows
+                 themselves stop at a readable width — a card stretched
+                 across a wide screen leaves a river of empty space
+                 between the room and its preview. -->
             <div>
-                <div class="px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
+                <div class="py-6 sm:py-8 lg:py-0">
                     <EmptyState
                         v-if="rooms.length === 0"
                         title="No conversations yet"
@@ -259,7 +282,7 @@ function roomPreview(conversation) {
                             </button>
                         </div>
 
-                        <div class="space-y-7">
+                        <div class="space-y-6">
                             <section
                                 v-for="group in groups"
                                 :key="group.key"
@@ -301,123 +324,164 @@ function roomPreview(conversation) {
                                             aria-hidden="true"
                                         />
 
-                                        <Link
-                                            :href="route('chat.show', conversation.id)"
-                                            class="group flex items-center gap-3 py-3 pl-5 pr-3 transition-colors hover:bg-surface-sunken sm:gap-4 sm:py-4 sm:pl-6 sm:pr-4"
-                                            :class="conversation.unread_count > 0 ? 'bg-brand-50/40' : ''"
+                                        <!-- The row. The whole row is the
+                                             target, so a room is one tap
+                                             away on a phone. -->
+                                        <div
+                                            class="relative flex items-stretch"
                                         >
-                                            <div class="relative shrink-0">
-                                                <UserAvatar
-                                                    :url="conversation.avatar_url"
-                                                    :initials="conversation.initials"
-                                                    :name="conversation.name"
-                                                    size="inbox"
-                                                    :tone="conversationColor(conversation)"
-                                                />
+                                            <button
+                                                type="button"
+                                                class="group flex w-full items-center gap-3 py-3 pl-5 pr-11 text-left transition-colors hover:bg-surface-sunken sm:gap-4 sm:py-4 sm:pl-6 sm:pr-14"
+                                                :class="[
+                                                    conversation.unread_count > 0 ? 'bg-brand-50/40' : '',
+                                                    selectedRoom?.id === conversation.id ? 'bg-surface-sunken' : '',
+                                                ]"
+                                                @click="select(conversation)"
+                                            >
+                                                <div class="relative shrink-0">
+                                                    <UserAvatar
+                                                        :url="conversation.avatar_url"
+                                                        :initials="conversation.initials"
+                                                        :name="conversation.name"
+                                                        size="inbox"
+                                                        :tone="conversationColor(conversation)"
+                                                    />
 
-                                                <!-- The badge sits on the
-                                                     corner of the row
-                                                     rather than the
-                                                     avatar, so it is not
-                                                     a speck on a phone. -->
-                                                <span
-                                                    v-if="conversation.unread_count > 0"
-                                                    class="absolute -right-2 -top-2 flex min-w-[1.25rem] items-center justify-center rounded-full bg-brand-600 px-1.5 text-[10px] font-bold leading-[1.25rem] text-white ring-2 ring-surface-card"
-                                                >
-                                                    {{ conversation.unread_count > 99 ? '99+' : conversation.unread_count }}
-                                                </span>
-                                            </div>
-
-                                            <div class="min-w-0 flex-1">
-                                                <div class="flex items-baseline justify-between gap-2">
-                                                    <p
-                                                        class="truncate text-ink"
-                                                        :class="conversation.unread_count > 0 ? 'font-semibold' : 'font-medium'"
+                                                    <!-- The badge sits on the
+                                                         corner of the row
+                                                         rather than the
+                                                         avatar, so it is not
+                                                         a speck on a phone. -->
+                                                    <span
+                                                        v-if="conversation.unread_count > 0"
+                                                        class="absolute -right-2 -top-2 flex min-w-[1.25rem] items-center justify-center rounded-full bg-brand-600 px-1.5 text-[10px] font-bold leading-[1.25rem] text-white ring-2 ring-surface-card"
                                                     >
-                                                        {{ conversation.name }}
+                                                        {{ conversation.unread_count > 99 ? '99+' : conversation.unread_count }}
+                                                    </span>
+                                                </div>
+
+                                                <!-- The name, the preview and the
+                                                     time sit together on the
+                                                     left. On a wide screen a
+                                                     row that stretched the
+                                                     whole column flung the time
+                                                     a thousand pixels away from
+                                                     the name it belongs to,
+                                                     which reads as a broken
+                                                     row. -->
+                                                <div class="min-w-0 max-w-2xl flex-1">
+                                                    <div class="flex items-baseline gap-3">
+                                                        <p
+                                                            class="min-w-0 flex-1 truncate text-ink"
+                                                            :class="conversation.unread_count > 0 ? 'font-semibold' : 'font-medium'"
+                                                        >
+                                                            {{ conversation.name }}
+                                                        </p>
+
+                                                        <span
+                                                            class="shrink-0 text-xs"
+                                                            :class="conversation.unread_count > 0 ? 'font-medium text-brand-700' : 'text-ink-faint'"
+                                                        >
+                                                            {{ timeAgo(conversation.last_message_at) }}
+                                                        </span>
+                                                    </div>
+
+                                                    <p
+                                                        class="mt-0.5 truncate text-sm"
+                                                        :class="conversation.unread_count > 0 ? 'font-medium text-ink' : 'text-ink-muted'"
+                                                    >
+                                                        {{ roomPreview(conversation) }}
                                                     </p>
 
-                                                    <span
-                                                        class="shrink-0 text-xs"
-                                                        :class="conversation.unread_count > 0 ? 'font-medium text-brand-700' : 'text-ink-faint'"
-                                                    >
-                                                        {{ timeAgo(conversation.last_message_at) }}
-                                                    </span>
+                                                    <div class="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
+                                                        <!-- A word reads better than a
+                                                             10px glyph on a badge, and
+                                                             it says what the room
+                                                             actually is. The pill takes
+                                                             the room's own colour, so
+                                                             the list reads as a set of
+                                                             coloured rooms. -->
+                                                        <span
+                                                            class="pill"
+                                                            :class="[
+                                                                conversationColor(conversation).soft,
+                                                                conversationColor(conversation).accent,
+                                                                conversationColor(conversation).ring,
+                                                            ]"
+                                                        >
+                                                            {{ typeLabel(conversation.type) }}
+                                                        </span>
+
+                                                        <!-- The count only fits on a
+                                                             wider screen. On a phone
+                                                             the type pill already
+                                                             says what the room is,
+                                                             and the extra line
+                                                             makes every row taller
+                                                             than it needs to be. -->
+                                                        <span class="hidden text-xs text-ink-faint sm:inline">
+                                                            {{ roomMeta(conversation) }}
+                                                        </span>
+                                                    </div>
                                                 </div>
 
-                                                <p
-                                                    class="mt-0.5 truncate text-sm"
-                                                    :class="conversation.unread_count > 0 ? 'font-medium text-ink' : 'text-ink-muted'"
+                                                <!-- The trailing marks. They sit
+                                                     with the room's own text, not
+                                                     at the far edge of the row,
+                                                     so a wide screen does not
+                                                     strand them on their own. The
+                                                     chevron further right is a
+                                                     separate link that takes its
+                                                     own room in the row, so the
+                                                     margin here keeps the two
+                                                     from ever colliding. -->
+                                                <div class="flex shrink-0 items-center gap-2">
+                                                    <!-- A muted room shows an icon rather
+                                                         than a word, so the row height
+                                                         stays even. -->
+                                                    <svg
+                                                        v-if="conversation.muted"
+                                                        class="size-4 shrink-0 text-ink-faint"
+                                                        fill="none"
+                                                        viewBox="0 0 24 24"
+                                                        stroke="currentColor"
+                                                        stroke-width="2"
+                                                        title="Muted"
+                                                    >
+                                                        <path
+                                                            stroke-linecap="round"
+                                                            stroke-linejoin="round"
+                                                            d="M9 10V5a3 3 0 013-3m8 8v6m-4-4h4m-8.5-3a3 3 0 00-5.6-1.5M3 3l18 18M21 12a9 9 0 11-3.5-7.1"
+                                                        />
+                                                    </svg>
+                                                </div>
+                                            </button>
+
+                                            <!-- The room opens in a second tap.
+                                                 The row above previews it;
+                                                 this button goes into it. -->
+                                            <Link
+                                                :href="route('chat.show', conversation.id)"
+                                                class="absolute inset-y-0 right-0 flex w-11 items-center justify-center text-ink-faint transition-colors hover:bg-surface-sunken hover:text-brand-700 sm:w-14"
+                                                :aria-label="`Open ${conversation.name}`"
+                                            >
+                                                <svg
+                                                    class="size-4"
+                                                    fill="none"
+                                                    viewBox="0 0 24 24"
+                                                    stroke="currentColor"
+                                                    stroke-width="2"
+                                                    aria-hidden="true"
                                                 >
-                                                    {{ roomPreview(conversation) }}
-                                                </p>
-
-                                                <div class="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
-                                                    <!-- A word reads better than a
-                                                         10px glyph on a badge, and
-                                                         it says what the room
-                                                         actually is. The pill takes
-                                                         the room's own colour, so
-                                                         the list reads as a set of
-                                                         coloured rooms. -->
-                                                    <span
-                                                        class="pill"
-                                                        :class="[
-                                                            conversationColor(conversation).soft,
-                                                            conversationColor(conversation).accent,
-                                                            conversationColor(conversation).ring,
-                                                        ]"
-                                                    >
-                                                        {{ typeLabel(conversation.type) }}
-                                                    </span>
-
-                                                    <!-- The count only fits on a
-                                                         wider screen. On a phone
-                                                         the type pill already
-                                                         says what the room is,
-                                                         and the extra line
-                                                         makes every row taller
-                                                         than it needs to be. -->
-                                                    <span class="hidden text-xs text-ink-faint sm:inline">
-                                                        {{ roomMeta(conversation) }}
-                                                    </span>
-                                                </div>
-                                            </div>
-
-                                            <!-- A muted room shows an icon rather
-                                                 than a word, so the row height
-                                                 stays even. -->
-                                            <svg
-                                                v-if="conversation.muted"
-                                                class="size-4 shrink-0 text-ink-faint"
-                                                fill="none"
-                                                viewBox="0 0 24 24"
-                                                stroke="currentColor"
-                                                stroke-width="2"
-                                                title="Muted"
-                                            >
-                                                <path
-                                                    stroke-linecap="round"
-                                                    stroke-linejoin="round"
-                                                    d="M9 10V5a3 3 0 013-3m8 8v6m-4-4h4m-8.5-3a3 3 0 00-5.6-1.5M3 3l18 18M21 12a9 9 0 11-3.5-7.1"
-                                                />
-                                            </svg>
-
-                                            <svg
-                                                class="size-4 shrink-0 text-ink-faint opacity-0 transition-opacity group-hover:opacity-100"
-                                                fill="none"
-                                                viewBox="0 0 24 24"
-                                                stroke="currentColor"
-                                                stroke-width="2"
-                                                aria-hidden="true"
-                                            >
-                                                <path
-                                                    stroke-linecap="round"
-                                                    stroke-linejoin="round"
-                                                    d="M9 5l7 7-7 7"
-                                                />
-                                            </svg>
-                                        </Link>
+                                                    <path
+                                                        stroke-linecap="round"
+                                                        stroke-linejoin="round"
+                                                        d="M9 5l7 7-7 7"
+                                                    />
+                                                </svg>
+                                            </Link>
+                                        </div>
                                     </li>
                                 </ul>
                             </section>
@@ -426,17 +490,18 @@ function roomPreview(conversation) {
                 </div>
             </div>
 
-            <!-- The colourful panel. It is hidden on a phone, where the
-                 list is the whole page. -->
-            <ChatHero
+            <!-- The preview panel. It is hidden on a phone, where the list
+                 is the whole page. -->
+            <ChatPreview
                 v-if="rooms.length > 0"
                 class="hidden lg:flex"
                 :room="selectedRoom"
-                :room-count="rooms.length"
+                :rooms="rooms"
                 :unread-total="unreadTotal"
                 :user-name="userName"
-                :rooms="rooms"
             />
+                </div>
+            </div>
         </div>
     </AuthenticatedLayout>
 </template>

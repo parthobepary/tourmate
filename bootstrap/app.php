@@ -1,12 +1,14 @@
 <?php
 
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Support\ErrorScreen;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -14,7 +16,7 @@ use Inertia\Inertia;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
-use Symfony\Component\HttpKernel\Exception\ServiceUnavailableHttpException;
+use Symfony\Component\HttpKernel\ServiceUnavailableHttpException;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -44,7 +46,12 @@ return Application::configure(basePath: dirname(__DIR__))
                 || $throwable instanceof ValidationException) {
                 return null;
             }
-            if ($request->is('api/*') || $request->expectsJson()) {
+
+            // A response that was already built — the rate limiter's own
+            // 429, for one — carries the right status, body and headers.
+            // Rendering it again would throw that away and show a plain
+            // 500 in its place.
+            if ($throwable instanceof HttpResponseException) {
                 return null;
             }
 
@@ -60,15 +67,28 @@ return Application::configure(basePath: dirname(__DIR__))
                 default => 500,
             };
 
-            if (! in_array($status, [403, 404, 500, 503], true)) {
+            // Every status the app can raise gets the app's own screen.
+            // Anything else falls through to Laravel's default page, which
+            // shows a raw exception class name to the reader.
+            if ($status < 400 || $status >= 600) {
                 return null;
+            }
+
+            // An API caller gets JSON. Laravel's own handler would answer
+            // with the exception class name, the file and the whole stack
+            // trace, so the app answers with a message of its own instead.
+            if ($request->is('api/*') || $request->expectsJson()) {
+                return response()->json([
+                    'status' => $status,
+                    'message' => ErrorScreen::message($throwable, $status),
+                ], $status);
             }
 
             if ($request->inertia()) {
                 return Inertia::render('Error', [
                     'status' => $status,
-                    'title' => $status === 404 ? 'Page not found' : 'Something went wrong',
-                    'message' => $throwable->getMessage(),
+                    'title' => ErrorScreen::title($status),
+                    'message' => ErrorScreen::message($throwable, $status),
                 ])->toResponse($request)->setStatusCode($status);
             }
 

@@ -48,7 +48,19 @@ class TourPlanFactory extends Factory
             'budget_max' => fake()->numberBetween(9000, 25000),
             'max_members' => fake()->numberBetween(4, 12),
             'status' => TourPlan::STATUS_OPEN,
+            // A trip is findable by default. A trip the planner kept out
+            // of the list has to say so.
+            'visibility' => TourPlan::VISIBILITY_PUBLIC,
+            'trip_type' => fake()->randomElement(TourPlan::TYPES),
         ];
+    }
+
+    /**
+     * A trip that is kept out of the browse list. It still has a link.
+     */
+    public function listed(): static
+    {
+        return $this->state(fn (): array => ['visibility' => TourPlan::VISIBILITY_LISTED]);
     }
 
     /**

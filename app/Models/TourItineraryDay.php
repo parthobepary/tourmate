@@ -2,9 +2,11 @@
 
 namespace App\Models;
 
+use App\Support\Money;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 #[Fillable([
     'tour_plan_id',
@@ -34,9 +36,19 @@ class TourItineraryDay extends Model
     }
 
     /**
+     * The stops of this day, in the order the group put them.
+     *
+     * @return HasMany<ItineraryStop, $this>
+     */
+    public function stops(): HasMany
+    {
+        return $this->hasMany(ItineraryStop::class)->orderBy('position');
+    }
+
+    /**
      * @return array<string, mixed>
      */
-    public function toListArray(): array
+    public function toListArray(string $currency = Money::DEFAULT_CURRENCY): array
     {
         return [
             'id' => $this->id,
@@ -44,6 +56,9 @@ class TourItineraryDay extends Model
             'title' => $this->title,
             'description' => $this->description,
             'place' => $this->place,
+            'stops' => $this->relationLoaded('stops')
+                ? $this->stops->map(fn (ItineraryStop $stop): array => $stop->toListArray($currency))->all()
+                : [],
         ];
     }
 }

@@ -11,7 +11,10 @@ export function hasActiveFilters(filters) {
             filters.destination ||
             filters.from ||
             filters.to ||
+            filters.budget_min ||
             filters.budget_max ||
+            filters.trip_type ||
+            filters.min_seats ||
             filters.status === 'all',
     );
 }
@@ -84,7 +87,10 @@ export function useTourFilters(filters) {
             destination: '',
             from: '',
             to: '',
+            budget_min: '',
             budget_max: '',
+            trip_type: '',
+            min_seats: '',
             status: 'open',
         };
 

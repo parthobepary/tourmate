@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\BroadcastToRoom;
 use App\Actions\StartConversation;
 use App\Events\InterestAccepted;
 use App\Events\InterestReceived;
@@ -39,7 +40,7 @@ class InterestController extends Controller
         ]);
 
         // The planner finds out straight away, without a refresh.
-        broadcast(new InterestReceived($interest))->toOthers();
+        (new BroadcastToRoom())->handle(new InterestReceived($interest));
 
         return Redirect::route('tours.show', $tour->slug)
             ->with('success', 'Your interest has been sent to the planner.');
@@ -116,7 +117,7 @@ class InterestController extends Controller
             $startConversation->between($tour->user, $interest->user);
 
             // The traveller finds out straight away.
-            broadcast(new InterestAccepted($interest))->toOthers();
+            (new BroadcastToRoom())->handle(new InterestAccepted($interest));
         }
 
         // A trip with no room left stops taking applicants.

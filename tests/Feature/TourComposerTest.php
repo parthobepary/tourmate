@@ -52,6 +52,41 @@ class TourComposerTest extends TestCase
         $this->assertSame(1, $tour->checklistItems()->get()->last()->position);
     }
 
+    public function test_a_trip_is_posted_in_a_currency(): void
+    {
+        $user = User::factory()->create();
+
+        // One trip has one currency. Every expense on it is in that
+        // currency, so the balances add up without a rate.
+        $this->actingAs($user)->post('/tours', $this->payload([
+            'currency' => 'NPR',
+        ]))->assertRedirect();
+
+        $this->assertSame('NPR', TourPlan::first()->currency);
+    }
+
+    public function test_a_trip_falls_back_to_the_default_currency(): void
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user)->post('/tours', $this->payload([
+            'currency' => null,
+        ]))->assertRedirect();
+
+        $this->assertSame('BDT', TourPlan::first()->currency);
+    }
+
+    public function test_an_unsupported_currency_is_refused(): void
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user)->post('/tours', $this->payload([
+            'currency' => 'XYZ',
+        ]))->assertSessionHasErrors('currency');
+
+        $this->assertSame(0, TourPlan::count());
+    }
+
     public function test_a_trip_can_be_posted_with_an_itinerary(): void
     {
         $user = User::factory()->create();

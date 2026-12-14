@@ -10,10 +10,13 @@ use App\Models\TourChecklistItem;
 use App\Models\TourItineraryDay;
 use App\Models\TourPlace;
 use App\Models\TourPlan;
+use App\Models\TourPoll;
 use App\Models\TourTask;
+use App\Models\TripExpense;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 /**
@@ -36,6 +39,22 @@ class DemoContentSeederTest extends TestCase
         $this->assertGreaterThan(0, TourTask::query()->count());
         $this->assertGreaterThan(0, TourItineraryDay::query()->count());
         $this->assertGreaterThan(0, TourPlace::query()->count());
+
+        // The ledger of a trip. Without it the trip page shows an
+        // empty balance sheet.
+        $this->assertGreaterThan(0, TripExpense::query()->count());
+
+        // The questions put to the group, with answers and votes.
+        $this->assertGreaterThan(0, TourPoll::query()->count());
+
+        $poll = TourPoll::query()->with('options', 'votes')->firstOrFail();
+
+        $this->assertGreaterThanOrEqual(2, $poll->options->count());
+        $this->assertGreaterThan(0, $poll->votes->count());
+
+        // One poll is anonymous, so the demo shows both kinds.
+        $this->assertGreaterThan(0, TourPoll::query()->where('is_anonymous', true)->count());
+        $this->assertGreaterThan(0, TourPoll::query()->where('is_anonymous', false)->count());
 
         // An application in each state the board can show.
         $this->assertSame(1, Interest::query()
@@ -84,6 +103,9 @@ class DemoContentSeederTest extends TestCase
             'tasks' => TourTask::query()->count(),
             'itinerary' => TourItineraryDay::query()->count(),
             'places' => TourPlace::query()->count(),
+            'expenses' => TripExpense::query()->count(),
+            'polls' => TourPoll::query()->count(),
+            'poll_votes' => DB::table('tour_poll_votes')->count(),
             'trips' => TourPlan::query()->count(),
         ];
 
@@ -98,6 +120,9 @@ class DemoContentSeederTest extends TestCase
             'tasks' => TourTask::query()->count(),
             'itinerary' => TourItineraryDay::query()->count(),
             'places' => TourPlace::query()->count(),
+            'expenses' => TripExpense::query()->count(),
+            'polls' => TourPoll::query()->count(),
+            'poll_votes' => DB::table('tour_poll_votes')->count(),
             'trips' => TourPlan::query()->count(),
         ];
 

@@ -2,11 +2,13 @@
 
 namespace App\Actions;
 
+use App\Models\TourItineraryDay;
 use App\Models\TourPlan;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
- * Writes the trip's checklist, itinerary, places and tasks.
+ * Writes the trip's checklist, itinerary, places, tasks, stops and budget
+ * estimates.
  *
  * The client always sends the complete set, so the rows are replaced
  * rather than merged. A row the client sent back keeps its id, so a
@@ -26,12 +28,7 @@ class SyncTourContent
             'note',
         ]);
 
-        $this->sync($tour->itineraryDays(), $data['itinerary'] ?? [], [
-            'day_number',
-            'title',
-            'description',
-            'place',
-        ]);
+        $this->syncDays($tour, $data['itinerary'] ?? []);
 
         $this->sync($tour->places(), $data['places'] ?? [], [
             'name',
@@ -44,6 +41,135 @@ class SyncTourContent
             'assigned_to',
             'due_date',
         ]);
+
+        $this->syncBudgetEstimates($tour, $data['budget_estimates'] ?? []);
+    }
+
+    /**
+     * Replace the days, and the stops inside them.
+     *
+     * The days are written first, because a stop belongs to a day and
+     * needs the day's id before it can be created. A day the client
+     * dropped takes its stops with it.
+     *
+     * @param  list<array<string, mixed>>  $rows
+     */
+    private function syncDays(TourPlan $tour, array $rows): void
+    {
+        $keep = [];
+
+        $existing = $tour->itineraryDays()->get()->keyBy(fn ($model): int|string => $model->getKey());
+
+        foreach (array_values($rows) as $index => $row) {
+            $values = [
+                'day_number' => $row['day_number'] ?? ($index + 1),
+                'title' => $row['title'] ?? null,
+                'description' => $row['description'] ?? null,
+                'place' => $row['place'] ?? null,
+            ];
+
+            $id = $row['id'] ?? null;
+
+            $day = $id !== null ? $existing->get($id) : null;
+
+            if ($day) {
+                $day->update($values);
+            } else {
+                $day = $tour->itineraryDays()->create($values);
+            }
+
+            $keep[] = $day->getKey();
+
+            $this->syncStops($day, $row['stops'] ?? []);
+        }
+
+        // The days the client dropped are removed, along with their stops.
+        $tour->itineraryDays()->whereNotIn('id', $keep)->delete();
+    }
+
+    /**
+     * Replace the stops of one day.
+     *
+     * @param  list<array<string, mixed>>  $rows
+     */
+    private function syncStops(TourItineraryDay $day, array $rows): void
+    {
+        $keep = [];
+
+        $existing = $day->stops()->get()->keyBy(fn ($model): int|string => $model->getKey());
+
+        foreach (array_values($rows) as $index => $row) {
+            $values = [
+                'title' => $row['title'] ?? null,
+                'place' => $row['place'] ?? null,
+                'starts_at' => $row['starts_at'] ?? null,
+                'ends_at' => $row['ends_at'] ?? null,
+                'duration_minutes' => $row['duration_minutes'] ?? null,
+                'note' => $row['note'] ?? null,
+                'estimated_cost' => $row['estimated_cost'] ?? null,
+                'category' => $row['category'] ?? 'other',
+                'position' => $index,
+            ];
+
+            $id = $row['id'] ?? null;
+
+            $stop = $id !== null ? $existing->get($id) : null;
+
+            if ($stop) {
+                $stop->update($values);
+            } else {
+                $stop = $day->stops()->create($values);
+            }
+
+            $keep[] = $stop->getKey();
+        }
+
+        $day->stops()->whereNotIn('id', $keep)->delete();
+    }
+
+    /**
+     * Replace the trip's budget estimates.
+     *
+     * The estimates are keyed by category — there is one estimate per
+     * heading — so a heading the client dropped loses its estimate and a
+     * heading it kept is updated rather than duplicated.
+     *
+     * @param  list<array<string, mixed>>  $rows
+     */
+    private function syncBudgetEstimates(TourPlan $tour, array $rows): void
+    {
+        $keep = [];
+
+        $existing = $tour->budgetEstimates()->get()->keyBy('category');
+
+        foreach (array_values($rows) as $row) {
+            $category = $row['category'] ?? null;
+
+            if ($category === null) {
+                continue;
+            }
+
+            $values = [
+                'estimated_amount' => $row['estimated_amount'] ?? 0,
+                'is_per_person' => (bool) ($row['is_per_person'] ?? false),
+                'note' => $row['note'] ?? null,
+            ];
+
+            $estimate = $existing->get($category);
+
+            if ($estimate) {
+                $estimate->update($values);
+            } else {
+                $estimate = $tour->budgetEstimates()->create([
+                    ...$values,
+                    'category' => $category,
+                ]);
+            }
+
+            $keep[] = $estimate->category;
+        }
+
+        $tour->budgetEstimates()->whereNotIn('category', $keep)->delete();
     }
 
     /**

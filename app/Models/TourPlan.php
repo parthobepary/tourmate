@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\Money;
 use Database\Factories\TourPlanFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Scope;
@@ -13,6 +14,7 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -29,8 +31,11 @@ use Illuminate\Support\Str;
     'end_date',
     'budget_min',
     'budget_max',
+    'currency',
     'max_members',
     'status',
+    'visibility',
+    'trip_type',
 ])]
 class TourPlan extends Model
 {
@@ -56,6 +61,81 @@ class TourPlan extends Model
     public const STATUS_DONE = 'done';
 
     /**
+     * Who may find a trip.
+     *
+     * A trip posted in the open is in the browse list and on the
+     * planner's profile. A `listed` trip has a link but is not in
+     * either — the planner wants a small group and knows who they are
+     * asking, but they are not advertising it to everybody.
+     *
+     * @var list<string>
+     */
+    public const VISIBILITIES = [
+        self::VISIBILITY_PUBLIC,
+        self::VISIBILITY_LISTED,
+    ];
+
+    public const VISIBILITY_PUBLIC = 'public';
+
+    public const VISIBILITY_LISTED = 'listed';
+
+    /**
+     * The kinds of trip. These are how a traveller says what they are
+     * looking for without writing a paragraph about it.
+     *
+     * @var list<string>
+     */
+    public const TYPES = [
+        self::TYPE_ADVENTURE,
+        self::TYPE_BEACH,
+        self::TYPE_HILL,
+        self::TYPE_CULTURE,
+        self::TYPE_NATURE,
+        self::TYPE_CITY,
+        self::TYPE_PHOTO,
+        self::TYPE_ROADTRIP,
+        self::TYPE_SPIRITUAL,
+    ];
+
+    public const TYPE_ADVENTURE = 'adventure';
+
+    public const TYPE_BEACH = 'beach';
+
+    public const TYPE_HILL = 'hill';
+
+    public const TYPE_CULTURE = 'culture';
+
+    public const TYPE_NATURE = 'nature';
+
+    public const TYPE_CITY = 'city';
+
+    public const TYPE_PHOTO = 'photo';
+
+    public const TYPE_ROADTRIP = 'roadtrip';
+
+    public const TYPE_SPIRITUAL = 'spiritual';
+
+    /**
+     * The readable names for the trip types.
+     *
+     * @return array<string, string>
+     */
+    public static function typeLabels(): array
+    {
+        return [
+            self::TYPE_ADVENTURE => 'Adventure',
+            self::TYPE_BEACH => 'Beach',
+            self::TYPE_HILL => 'Hill and trekking',
+            self::TYPE_CULTURE => 'Culture and history',
+            self::TYPE_NATURE => 'Nature and wildlife',
+            self::TYPE_CITY => 'City break',
+            self::TYPE_PHOTO => 'Photography trip',
+            self::TYPE_ROADTRIP => 'Road trip',
+            self::TYPE_SPIRITUAL => 'Spiritual and pilgrimage',
+        ];
+    }
+
+    /**
      * The columns a trip card needs. The card never shows the description,
      * and it is the one long text column on the table.
      *
@@ -64,7 +144,7 @@ class TourPlan extends Model
     public const CARD_COLUMNS = [
         'id', 'user_id', 'title', 'slug', 'destination', 'cover_image',
         'start_date', 'end_date', 'budget_min', 'budget_max',
-        'max_members', 'status',
+        'max_members', 'status', 'visibility', 'trip_type',
     ];
 
     /**
@@ -82,6 +162,7 @@ class TourPlan extends Model
             'end_date' => 'date',
             'budget_min' => 'integer',
             'budget_max' => 'integer',
+            'currency' => 'string',
             'max_members' => 'integer',
         ];
     }
@@ -164,6 +245,19 @@ class TourPlan extends Model
     }
 
     /**
+     * The places the group is considering staying at.
+     *
+     * A shortlist is **not** a booking. Nothing here reserves a room,
+     * and the trip page says so.
+     *
+     * @return HasMany<TourAccommodation, $this>
+     */
+    public function accommodations(): HasMany
+    {
+        return $this->hasMany(TourAccommodation::class)->orderBy('position');
+    }
+
+    /**
      * Who is doing what.
      *
      * @return HasMany<TourTask, $this>
@@ -171,6 +265,129 @@ class TourPlan extends Model
     public function tasks(): HasMany
     {
         return $this->hasMany(TourTask::class)->orderBy('position');
+    }
+
+    /**
+     * The places on the map, and the stops on the plan, that have a
+     * position to draw.
+     *
+     * A place somebody typed has no coordinates, so it is simply left
+     * off the map rather than being given a made-up pin. The map is
+     * built from these two lists in the browser, so both are needed.
+     *
+     * @return HasMany<TourPlace, $this>
+     */
+    public function mappedPlaces(): HasMany
+    {
+        return $this->hasMany(TourPlace::class)
+            ->whereNotNull('latitude')
+            ->whereNotNull('longitude')
+            ->orderBy('position');
+    }
+
+    /**
+     * The stops on the day-by-day plan that have a position to draw.
+     *
+     * A stop belongs to a day of the plan, and a day belongs to the
+     * trip, so this reaches the stops through the days rather than
+     * directly.
+     *
+     * @return HasManyThrough<ItineraryStop, TourItineraryDay, $this>
+     */
+    public function mappedStops(): HasManyThrough
+    {
+        return $this->hasManyThrough(
+            ItineraryStop::class,
+            TourItineraryDay::class,
+            'tour_plan_id',
+            'tour_itinerary_day_id',
+        )
+            ->whereNotNull('itinerary_stops.latitude')
+            ->whereNotNull('itinerary_stops.longitude')
+            ->orderBy('itinerary_stops.position');
+    }
+
+    /**
+     * The money the trip has spent.
+     *
+     * @return HasMany<TripExpense, $this>
+     */
+    public function expenses(): HasMany
+    {
+        return $this->hasMany(TripExpense::class);
+    }
+
+    /**
+     * The questions put to the group.
+     *
+     * @return HasMany<TourPoll, $this>
+     */
+    public function polls(): HasMany
+    {
+        return $this->hasMany(TourPoll::class)->latest('created_at');
+    }
+
+    /**
+     * The places somebody on this trip is sharing their location from.
+     *
+     * @return HasMany<LocationShare, $this>
+     */
+    public function locationShares(): HasMany
+    {
+        return $this->hasMany(LocationShare::class);
+    }
+
+    /**
+     * The safety check-ins on this trip.
+     *
+     * @return HasMany<SafetyCheckin, $this>
+     */
+    public function safetyCheckins(): HasMany
+    {
+        return $this->hasMany(SafetyCheckin::class)->latest('created_at');
+    }
+
+    /**
+     * The help alerts on this trip.
+     *
+     * @return HasMany<SosAlert, $this>
+     */
+    public function sosAlerts(): HasMany
+    {
+        return $this->hasMany(SosAlert::class)->latest('created_at');
+    }
+
+    /**
+     * What the group thinks the trip will cost, per budget heading.
+     *
+     * The estimates are kept apart from the expenses on purpose, so the
+     * budget page can compare the two without one overwriting the other.
+     *
+     * @return HasMany<BudgetEstimate, $this>
+     */
+    public function budgetEstimates(): HasMany
+    {
+        return $this->hasMany(BudgetEstimate::class);
+    }
+
+    /**
+     * The travel posts about this trip.
+     *
+     * @return HasMany<TravelPost, $this>
+     */
+    public function travelPosts(): HasMany
+    {
+        return $this->hasMany(TravelPost::class);
+    }
+
+    /**
+     * The remarks and suggestions on the trip's plan.
+     *
+     * @return HasMany<ItineraryComment, $this>
+     */
+    public function itineraryComments(): HasMany
+    {
+        return $this->hasMany(ItineraryComment::class);
     }
 
     /**
@@ -292,6 +509,62 @@ class TourPlan extends Model
     }
 
     /**
+     * The trips a given person is allowed to find.
+     *
+     * The rule is applied in the query rather than in PHP, so a trip that
+     * should not be seen is never loaded — it cannot leak through a
+     * count, a search result, a pagination total or a direct link.
+     *
+     * @param  Builder<TourPlan>  $query
+     */
+    #[Scope]
+    protected function visibleTo(Builder $query, ?User $user): void
+    {
+        // A trip nobody may find is not in anybody's list, including the
+        // planner's own dashboard — the planner reaches it by its link.
+        if ($user === null) {
+            $query->where('visibility', self::VISIBILITY_PUBLIC);
+
+            return;
+        }
+
+        $query->where(function (Builder $inner) use ($user): void {
+            $inner->where('visibility', self::VISIBILITY_PUBLIC);
+
+            // A blocked person's trips do not appear, and the blocked
+            // person does not see them either.
+            $inner->whereNotIn('user_id', $user->blockedIds());
+            $inner->whereNotIn('user_id', $user->blockerIds());
+        });
+    }
+
+    /**
+     * Whether this trip may be read by a given person.
+     *
+     * Every read of a trip — the browse list, a profile, a direct link —
+     * goes through here, so a trip that should not be seen cannot be
+     * reached by any of them.
+     */
+    public function isVisibleTo(?User $user): bool
+    {
+        // The planner and the travellers on the trip may always read it,
+        // whatever its visibility.
+        if ($user !== null && $this->isPlannedBy($user)) {
+            return true;
+        }
+
+        if ($user !== null && $this->members()->where('users.id', $user->id)->exists()) {
+            return true;
+        }
+
+        if ($user !== null && ($user->hasBlocked($this->user_id) || $this->user?->hasBlocked($user->id))) {
+            return false;
+        }
+
+        return $this->visibility === self::VISIBILITY_PUBLIC;
+    }
+
+    /**
      * A trip list: the card columns, the planner loaded, soonest first.
      *
      * @param  Builder<TourPlan>  $query
@@ -375,8 +648,16 @@ class TourPlan extends Model
             'end_date' => $this->end_date->toDateString(),
             'budget_min' => $this->budget_min,
             'budget_max' => $this->budget_max,
+            // One trip has one currency. Every expense on it is in this
+            // currency, so the balances add up without a rate.
+            'currency' => $this->currency ?: Money::DEFAULT_CURRENCY,
             'max_members' => $this->max_members,
             'status' => $this->status,
+            'visibility' => $this->visibility,
+            'trip_type' => $this->trip_type,
+            'trip_type_label' => $this->trip_type
+                ? (self::typeLabels()[$this->trip_type] ?? $this->trip_type)
+                : null,
             'seats_left' => $this->seatsRemaining(),
         ];
     }
@@ -425,11 +706,36 @@ class TourPlan extends Model
                 'title' => $day->title,
                 'description' => $day->description,
                 'place' => $day->place,
+                'stops' => $day->relationLoaded('stops')
+                    ? $day->stops->map(fn (ItineraryStop $stop): array => [
+                        'id' => $stop->id,
+                        'title' => $stop->title,
+                        'place' => $stop->place,
+                        'starts_at' => $stop->starts_at,
+                        'ends_at' => $stop->ends_at,
+                        'duration_minutes' => $stop->duration_minutes,
+                        'note' => $stop->note,
+                        'estimated_cost' => $stop->estimated_cost,
+                        'category' => $stop->category,
+                    ])->all()
+                    : [],
+            ])->all(),
+            'budget_estimates' => $this->budgetEstimates->map(fn (BudgetEstimate $estimate): array => [
+                'id' => $estimate->id,
+                'category' => $estimate->category,
+                'estimated_amount' => $estimate->estimated_amount,
+                'is_per_person' => $estimate->is_per_person,
+                'note' => $estimate->note,
             ])->all(),
             'places' => $this->places->map(fn (TourPlace $place): array => [
                 'id' => $place->id,
                 'name' => $place->name,
                 'note' => $place->note,
+                // Whether the place has a position, and whether that
+                // position was confirmed. The page shows a place with
+                // no position differently from a confirmed one.
+                'has_position' => $place->hasPosition(),
+                'is_verified' => $place->isVerified(),
             ])->all(),
             'tasks' => $this->tasks->map(fn (TourTask $task): array => [
                 'id' => $task->id,
@@ -463,6 +769,34 @@ class TourPlan extends Model
             $tour->places()->delete();
             $tour->tasks()->delete();
             $tour->planners()->detach();
+            $tour->budgetEstimates()->delete();
+            $tour->itineraryComments()->delete();
+
+            // The polls, their options and their votes. The options and
+            // the votes hang off the poll, so the poll's own delete
+            // takes them with it — but the votes are cleared first so a
+            // poll without options cannot leave one behind.
+            foreach ($tour->polls as $poll) {
+                $poll->votes()->delete();
+            }
+
+            $tour->polls()->delete();
+
+            // The safety records. A share is the sensitive one — a
+            // position that outlived the trip it belonged to would be
+            // a position nobody had agreed to keep.
+            $tour->locationShares()->each(function (LocationShare $share): void {
+                $share->recipients()->detach();
+            });
+
+            $tour->locationShares()->delete();
+            $tour->safetyCheckins()->delete();
+
+            $tour->sosAlerts()->each(function (SosAlert $alert): void {
+                $alert->recipients()->detach();
+            });
+
+            $tour->sosAlerts()->delete();
         });
     }
 }

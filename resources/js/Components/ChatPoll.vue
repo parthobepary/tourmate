@@ -1,6 +1,5 @@
 <script setup>
 import { computed, ref } from 'vue';
-import { router } from '@inertiajs/vue3';
 
 /**
  * A poll on a chat message — "who is bringing the tent?".
@@ -23,6 +22,10 @@ const emit = defineEmits(['claimed']);
 
 const claiming = ref(null);
 
+// The message from a claim that did not go through. Somebody else got
+// there first, or the room is gone.
+const error = ref(null);
+
 const options = computed(() => props.poll?.options ?? []);
 
 const claimedCount = computed(() => options.value.filter((option) => option.claimed_by).length);
@@ -33,30 +36,54 @@ function isMine(option) {
         && String(option.claimed_by) === String(props.currentUserId);
 }
 
-function claim(option) {
+/**
+ * Claim an option.
+ *
+ * The claim is a plain request rather than an Inertia visit. A visit
+ * that comes back refused would swap the whole conversation for an
+ * error screen, and a traveller would lose the room over one option
+ * somebody else got to first.
+ */
+async function claim(option) {
     if (claiming.value !== null) {
         return;
     }
 
     claiming.value = option.id;
+    error.value = null;
 
-    router.patch(
-        route('chat.polls.claim', [props.conversationId, props.messageId]),
-        { option_id: option.id },
-        {
-            preserveScroll: true,
-            preserveState: true,
-            onSuccess: (page) => {
-                emit('claimed', {
-                    message_id: props.messageId,
-                    poll: page.props?.poll ?? null,
-                });
+    try {
+        const response = await fetch(
+            route('chat.polls.claim', [props.conversationId, props.messageId]),
+            {
+                method: 'PATCH',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Accept: 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest',
+                },
+                body: JSON.stringify({ option_id: option.id }),
             },
-            onFinish: () => {
-                claiming.value = null;
-            },
-        },
-    );
+        );
+
+        const body = await response.json().catch(() => ({}));
+
+        if (! response.ok) {
+            error.value = body?.message
+                ?? 'Somebody else has already claimed this.';
+
+            return;
+        }
+
+        emit('claimed', {
+            message_id: props.messageId,
+            poll: body?.poll ?? null,
+        });
+    } catch (exception) {
+        error.value = 'That did not go through. Check your connection and try again.';
+    } finally {
+        claiming.value = null;
+    }
 }
 </script>
 
@@ -96,6 +123,16 @@ function claim(option) {
 
         <p class="mt-1.5 text-[10px] opacity-70">
             {{ claimedCount }} of {{ options.length }} claimed
+        </p>
+
+        <!-- A claim that did not go through. The poll stays on screen
+             with the rest of the conversation. -->
+        <p
+            v-if="error"
+            class="mt-1.5 text-xs font-medium text-danger-600"
+            role="alert"
+        >
+            {{ error }}
         </p>
     </div>
 </template>

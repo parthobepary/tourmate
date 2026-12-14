@@ -79,6 +79,17 @@
         @apply text-2xl font-bold tracking-tight text-ink sm:text-3xl;
     }
 
+    /* The body of a page: the vertical rhythm and the side gutters, so
+       every page sits the same distance from the nav and from the
+       screen edge. */
+    .page-body {
+        @apply py-8 sm:py-12;
+    }
+
+    .page-gutter {
+        @apply px-4 sm:px-6 lg:px-8;
+    }
+
     .section-title {
         @apply text-base font-semibold text-ink;
     }
@@ -134,13 +145,52 @@
         @apply aspect-square w-full overflow-hidden bg-surface-sunken object-cover;
     }
 
-    /* The tick circle on a checklist item. */
+    /* The tick circle on a checklist item.
+
+       The circle itself is 24px — bigger and it would crowd the 14px
+       item text beside it. But 24px is a small target for a thumb, so
+       a transparent ring around it catches the tap and grows the
+       button's hit area to 32px without changing how the circle looks. */
     .tick {
-        @apply flex h-6 w-6 shrink-0 items-center justify-center rounded-full
+        @apply relative flex h-6 w-6 shrink-0 items-center justify-center rounded-full
                border-2 border-line-strong text-transparent transition-colors;
+    }
+
+    .tick::after {
+        content: '';
+        @apply absolute left-1/2 top-1/2 size-8 -translate-x-1/2 -translate-y-1/2;
     }
 
     .tick-done {
         @apply border-success-600 bg-success-600 text-white;
+    }
+
+    /* A scroller with no visible scrollbar. The area still scrolls —
+       the wheel and the keyboard still work — but it does not draw a
+       track down the edge.
+
+       Firefox needs `scrollbar-width` and Chrome needs its own
+       pseudo-element, so both are set. Setting only one leaves a bar in
+       the other browser. */
+    .scroll-hidden {
+        scrollbar-width: none;
+        -ms-overflow-style: none;
+    }
+
+    .scroll-hidden::-webkit-scrollbar {
+        display: none;
+    }
+
+    /* The message the server sends back after something happens. */
+    .flash-message {
+        @apply flex items-start gap-2.5 rounded-lg border px-4 py-3;
+    }
+
+    .flash-success {
+        @apply border-success-100 bg-success-50 text-success-700;
+    }
+
+    .flash-error {
+        @apply border-danger-100 bg-danger-50 text-danger-700;
     }
 }

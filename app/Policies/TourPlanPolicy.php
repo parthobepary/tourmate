@@ -40,4 +40,15 @@ class TourPlanPolicy
         return $tourPlan->isPlannedBy($user)
             || $tourPlan->members()->where('users.id', $user->id)->exists();
     }
+
+    /**
+     * A trip may be reported by anybody but its own planner.
+     *
+     * The planner made the trip, so reporting it to a moderator is not
+     * a thing they need to do.
+     */
+    public function report(User $user, TourPlan $tourPlan): bool
+    {
+        return ! $user->is($tourPlan->user);
+    }
 }

@@ -62,11 +62,11 @@ function respond(interest, status) {
         <template #header>
             <div class="flex flex-wrap items-center justify-between gap-4">
                 <div>
-                    <h1 class="text-xl font-semibold leading-tight text-ink">
+                    <h1 class="page-title">
                         Applicants
                     </h1>
 
-                    <p class="mt-1 text-sm text-ink-muted">
+                    <p class="mt-1.5 text-sm text-ink-muted">
                         <Link
                             :href="route('tours.show', tour.slug)"
                             class="inline-flex min-h-[2rem] items-center font-medium text-brand-700 hover:text-brand-800"
@@ -82,8 +82,43 @@ function respond(interest, status) {
             </div>
         </template>
 
-        <div class="py-12">
-            <div class="mx-auto max-w-4xl space-y-6 px-4 sm:px-6 lg:px-8">
+        <div class="page-body">
+            <div class="mx-auto max-w-4xl space-y-6 page-gutter">
+                <!-- The decision in one line: how many people are waiting
+                     and how many seats are left. Without this the planner
+                     has to count the list themselves. -->
+                <div class="grid gap-4 sm:grid-cols-3">
+                    <div class="card px-5 py-4">
+                        <p class="text-xs font-medium uppercase tracking-wide text-ink-faint">
+                            Waiting
+                        </p>
+                        <p class="mt-1 text-2xl font-bold text-ink">
+                            {{ pending.length }}
+                        </p>
+                    </div>
+
+                    <div class="card px-5 py-4">
+                        <p class="text-xs font-medium uppercase tracking-wide text-ink-faint">
+                            Seats left
+                        </p>
+                        <p
+                            class="mt-1 text-2xl font-bold"
+                            :class="tour.seats_left === 0 ? 'text-danger-600' : 'text-ink'"
+                        >
+                            {{ tour.seats_left }}
+                        </p>
+                    </div>
+
+                    <div class="card px-5 py-4">
+                        <p class="text-xs font-medium uppercase tracking-wide text-ink-faint">
+                            Answered
+                        </p>
+                        <p class="mt-1 text-2xl font-bold text-ink">
+                            {{ responded.length }}
+                        </p>
+                    </div>
+                </div>
+
                 <EmptyState
                     v-if="interests.length === 0"
                     title="No applicants yet"

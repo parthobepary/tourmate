@@ -37,6 +37,13 @@ class UserFactory extends Factory
             'city' => fake()->randomElement([
                 'Dhaka', 'Chattogram', 'Sylhet', 'Khulna', 'Rajshahi', 'Barishal',
             ]),
+            // A traveller is discoverable by default. The budget is in
+            // minor units — paisa — like every other amount.
+            'discoverable' => true,
+            'travel_style' => fake()->randomElement(User::TRAVEL_STYLES),
+            'pace' => fake()->randomElement(User::PACES),
+            'budget_min' => fake()->numberBetween(100, 500) * 100,
+            'budget_max' => fake()->numberBetween(600, 1500) * 100,
         ];
     }
 
@@ -47,6 +54,16 @@ class UserFactory extends Factory
     {
         return $this->state(fn (array $attributes) => [
             'email_verified_at' => null,
+        ]);
+    }
+
+    /**
+     * A traveller who has turned the directory off.
+     */
+    public function hidden(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'discoverable' => false,
         ]);
     }
 }

@@ -19,8 +19,22 @@ Built with Laravel 13, Inertia, Vue 3 and Tailwind, with Laravel Reverb for real
 | 9 | Design system & full redesign | ✅ done |
 | 10 | Social trips, group planning, bus services & AI | ✅ done |
 | 11 | The inbox, in colour | ✅ done |
+| 12 | The chat page, fixed | ✅ done |
+| 13 | The pages, designed | ✅ done |
+| 14 | The group's money — expenses, balances, settlements | ✅ done |
+| 15 | The plan and the budget — itinerary, estimates, AI draft | ✅ done |
+| 16 | The social feed — posts, likes, comments, follows, reports, blocks | ✅ done |
+| 4 (roadmap) | Trip polls & group decisions | ✅ done |
+| 5 (roadmap) | Find a travel partner — the directory, the preferences, discovery | ✅ done |
+| 6 (roadmap) | Travel safety — check-ins, location sharing, SOS, emergency numbers | ✅ done |
+| 7 (roadmap) | Weather, maps & place discovery | ✅ done |
+| 8 (roadmap) | Hotel, resort & accommodation discovery | ✅ done |
 
 The full spec, schema and phase-by-phase task lists live in [PLAN.md](PLAN.md).
+
+The current technical baseline — tables, roles, policies, storage, realtime
+channels, conventions and known gaps — is recorded in
+[docs/ROADMAP_AUDIT.md](docs/ROADMAP_AUDIT.md).
 
 ## What it does now
 
@@ -34,9 +48,65 @@ The full spec, schema and phase-by-phase task lists live in [PLAN.md](PLAN.md).
 
 **Chat carries posts too.** A message can have photos and a poll ("who is bringing the tent?"), and polls are claimed live.
 
-**The inbox is a full-page, colourful Messenger.** The room list fills the width instead of sitting in a narrow column, every conversation gets its own colour — a coloured avatar, a coloured stripe down the edge of its row, a coloured pill — and a sticky panel down the right carries the open room, the unread count and a colour-dot index of everything else. The colour is derived from the room id, so a room keeps it on every device and every visit, and it is never stored.
+**The inbox is a full-page, colourful Messenger.** The room list fills the width instead of sitting in a narrow column, every conversation gets its own colour — a coloured avatar, a coloured stripe down the edge of its row, a coloured pill — and a sticky panel down the right previews the room you pick: its last message, and the trip the group is going to. Tapping a row selects it; tapping the chevron opens it. The colour is derived from the room id, so a room keeps it on every device and every visit, and it is never stored.
 
 **The phone has its own shell.** Four destinations — Trips, Chat, Buses, Panel — in a bar at the bottom, rather than behind a hamburger. The bar is a flex sibling of the page content, never a fixed overlay, so it never covers the chat composer.
+
+**The group keeps the books.** A trip's expenses page records what was spent, who paid and what each person owes, with a receipt on a private disk that only the people on the trip can open. The split is always exact — six people sharing 100 paisa get 17, 17, 17, 17, 16, 16 — and the page works out the smallest set of transfers that would settle the balances. It is a suggestion, not a payment: nothing here moves money.
+
+**A trip has a shape.** The plan page lays the days out one after another, each with its stops in the order they happen — the time, the place, how long it takes, and what the group expects it to cost. The budget sits beside it, heading by heading: what was planned, what was actually spent, and what is left. The estimate and the receipt are never merged, because the only useful question is *are we ahead or behind?*
+
+**The assistant drafts the plan — it never saves it.** Describe what the group wants and the model writes a day-by-day draft: the days, the stops, the times, the costs and the budget. It is a **proposal**. Nothing reaches the database until you open it in the editor, change what you want and press save yourself. The places it names are names it wrote, never a verified listing, and the page says so.
+
+**The feed is where people show what they have actually done.** A post is a card — the author, the photos, the text, the place, the date, and the trip it belongs to. It can be liked, commented on, replied to, and shared by copying its link. Every post carries one of four visibilities: **public**, **followers only**, **trip members only**, or **only me**.
+
+**Visibility is enforced in the query, not in the page.** A post you may not see is never loaded, so it cannot leak through a count, a search result, a pagination total or a direct link — a post you are not allowed to read is a 404, because a 403 would tell you it exists.
+
+**Following, blocking, reporting and moderation are all real.** Follow somebody and their followers-only posts join your feed. Block somebody and their posts leave your feed, and yours leave theirs — the block takes the follow with it in both directions. Report a post, a comment or a person, and it lands in a moderator's queue where it can be acted on or dismissed. A mention can only ever reach somebody who could already read the post.
+
+**The group decides together, on the trip page.** A planner asks the question — which day to leave, which bus to book, which beach to go to — and everybody on the trip answers it. The tally is public and the participation count is right there. **Tapping an answer you already hold gives it back**, so nothing is locked in, and a single-choice poll takes one answer per person while a multiple-choice poll takes several. A poll can be anonymous, and on an anonymous poll the tally is shown and the names never are. A planner can close the poll, record the answer the group agreed on, or reopen it — but a poll whose deadline has passed stays closed, because the deadline was the group's own promise.
+
+**There is a directory of travellers, not just of trips.** `/travellers` lists the people who have said how they like to travel and are open to joining one — their travel style, their pace, their budget as a band, the interests they have named, and the city they are in. Every one of those is a choice about *how* to travel, not a trait, so no filter can reach anything protected and the directory offers none. The filters live in the URL, so a search can be shared as a link and survives a refresh.
+
+**The contact details never leave the server.** The email, the phone number and the password hash are not sent to the directory or to a public profile — the directory maps every traveller through its own shape rather than serialising the row. A traveller's budget is shown as a band rather than a number, and the public profile says plainly that its details are written by the person and are **not identity verified**, because there is no verification process.
+
+**Turning discovery off actually takes you out.** The switch is in your own preferences. Turn it off and you are in nobody's directory results — and your trips and posts stay exactly as they were. A block hides somebody in both directions, and you are never in your own directory.
+
+**A trip can be reported by anybody but its planner.** The planner made the trip, so sending it to a moderator to be taken down is not theirs to ask for — but anybody else can, and it lands in the moderator's queue with the trip's details.
+
+**The safety tools do not pretend to be more than they are.** A trip page carries a panel with three things: a **check-in** — one tap for "I am safe", "I have a problem" or "I need help", and the group sees how everybody last said they were doing; a **location share**, which you start for as long as you like and stop whenever you want; and a **help button** that tells the people you name that you need help.
+
+**The help button does not call anybody, and the app says so.** No emergency service is contacted, no message is sent to a phone number, and no rescue is dispatched. What happens is that the people you name are told, and they are given your emergency contacts so they can actually *call* somebody rather than only read a notification. The dialog says it, the trip's help page says it, and the public page says it.
+
+**Location sharing is opt-in, time-limited and revocable.** Nothing is tracked in the background. The browser asks how long it would like to share for; **the server decides what it gets** and refuses a request for longer than the limit rather than quietly shortening it, because a client clock is not trusted with a safety timer. The panel always shows whether a share is running, always counts down, and always offers a way to stop it. **You name the people who may see it** — being on the trip is not enough — and a share is **one row, not a history**, so there is no trail of where somebody has been.
+
+**Only the people who were named may read the position.** The check is in the query, so a share you may not see is never loaded and cannot leak through a count, a search result or a direct URL. A stopped share is gone rather than merely hidden, and the traveller's own share is the only one they can read without being named on somebody else's.
+
+**The emergency numbers are dated, sourced and honest.** `/emergency` is public — the last thing a traveller should have to do in a strange place is sign in. Every number carries the date it was last checked and where it came from; a panel that has not been checked in a while says so rather than passing stale numbers off as current; and a service with no number is listed as **"ask locally"** instead of being quietly dropped.
+
+**Your emergency contacts are private.** They live on your own profile. They are not on your public profile, not in the traveller directory, and not in anybody else's copy of the page. The one time they travel is inside a help message to the people you named — which is the entire reason they exist.
+
+**A place a provider confirmed and a place somebody typed are different things, and the app never pretends otherwise.** `/places` looks up real places — a provider's own answer, with the source it came from. A place you type yourself has a name and nothing else: no position, no "verified" badge, and it is not on the map. The place on your trip says **"Position confirmed"** or **"No position yet"**, and it is never given a marker in the wrong place just to look complete.
+
+**A position is only a position when both halves are there.** A latitude with no longitude is dropped rather than half-used, and a coordinate outside the real range is dropped rather than drawn in the sea. A place the provider cannot find keeps no position — it is still on the trip, it simply has no pin, and the map says how many were left off.
+
+**The map needs no map library and no key in the browser.** The base layer is an OpenStreetMap tile server and the pins are positioned by the server, which projects the coordinates itself. The bundle carries no secret and the page needs no third-party JavaScript to work.
+
+**The weather comes from a provider's own answer, with the source and the age on the page.** Every forecast shows who said it, when it was checked and where it was read from. A forecast past its expiry is still shown but labelled with its age rather than passed off as current, and a forecast without a temperature is not shown at all — because a forecast with no temperature is not a forecast. The page also says what the forecast **cannot** tell you.
+
+**Nearby hospitals, police stations and pharmacies are shown only when they can be sourced.** A hospital nobody can point at is worse than no hospital, because somebody in trouble will believe it — so a service with no source link is dropped entirely rather than listed.
+
+**Your wishlist of places is private.** `/my-places` is yours alone. It is never on a trip page and nobody else sees it.
+
+**A price is shown only when a moderator has checked it.** `/accommodations` is the search — destination, locality, type, capacity, budget and amenities, with the filters living in the URL so a search can be shared as a link. A rate nobody has checked is **never displayed**: the card says the price has not been checked yet and asks the property for rates, rather than showing a number that might be wrong. The check is enforced in the model, in the controller and in the Vue, so no path can leak an unverified rate.
+
+**A provider cannot approve their own listing and cannot mark their own price as checked.** If they could, the check would be worth nothing. The provider edits their own property, and the moment they change the rate it goes **back into the queue** for a moderator — while an edit that leaves the price alone keeps the check. The moderation queue, the price check and the reports queue are all real moderator screens.
+
+**A shortlist is not a booking.** The trip's shortlist is the group's own list of places they are considering, and the page says so in as many words. Nothing reserves a room: there is no confirmation code, no reference and no date anywhere in the app, because the app cannot see which nights are free. The link out goes to the property's own site, and the wording says where it goes.
+
+**A sponsored listing is labelled, and an unapproved listing is invisible.** A sponsored property always carries the label, so it is never dressed up as an organic result. An unapproved listing is not in the search and a direct link to it is a **404**, not a 403 — a 403 would tell you it exists.
+
+**A budget filter cannot rule out a price nobody knows.** A listing with no checked price is not hidden by the budget filter; it is "unknown", which is a different thing from "cheap".
 
 ## Design
 
@@ -112,15 +182,19 @@ Password is `password` for both.
 | `rafi@tourmate.test` | Rafi Ahmed — Dhaka |
 | `nabila@tourmate.test` | Nabila Rahman — Chattogram |
 
+`rafi@tourmate.test` is also the **moderator**, so the report queue at `/moderation/reports` is open to it.
+
 ### Seeded demo content
 
 `php artisan migrate --seed` also fills the two accounts with a life, so a fresh install is not an empty inbox:
 
-- **Two trips with full boards** — the Sajek Hill Trek has a four-item checklist, a three-day itinerary, the places you will see and four jobs. Cox's Bazar has a smaller version.
+- **Two trips with full boards** — the Sajek Hill Trek has a four-item checklist, a three-day itinerary with fourteen stops, a five-line budget, the places you will see and four jobs. Cox's Bazar has a smaller version.
 - **A group chat with a conversation in it** — the two of them sorting out a bus, a booking and a tent, and a poll about who is bringing it.
 - **A direct thread** alongside the group chat.
 - **Applications** — one accepted, one still waiting for a reply, so the planner has something to answer.
 - **Bus bookings** in both panels, one booked with a confirmation code and one still just planned.
+- **Four polls across the two trips** — with answers and votes already cast, so the Decisions section is not empty. One is anonymous and one is multiple-choice, so both kinds are on screen.
+- **A directory of travellers** — seven more accounts (`tariq@`, `sumaiya@`, `shafin@`, `mehjabin@`, `rakib@`, `farhana@` and `hidden@`, all `tourmate.test`) with their travel style, pace, budget band, city and interests already filled in, so `/travellers` has nine people in it rather than two. **`hidden@tourmate.test` has turned discovery off**, so it is in the database but in nobody's results — which is exactly what the switch is supposed to do.
 
 Everything is keyed on a stable identifier — the trip's slug, the traveller's email — so **re-seeding updates the same rows instead of duplicating them**. The chat messages are the exception: a message has no natural key, so the room is emptied and refilled. Running `migrate --seed` twice gives the same database, not two copies of the conversation.
 
@@ -147,6 +221,22 @@ ANTHROPIC_VERSION=2026-10-21
 ```
 
 The model is given the real services the database returned and may only **re-order** them. Its answer is checked against the candidate list and any id it invented is dropped before rendering, so a hallucinated service or fare can never reach the page. Calls are limited to 10 an hour per user and only happen when the traveller asks for a ranking — never on a page load.
+
+### The itinerary assistant — optional
+
+The plan page's **Draft a plan** button uses the same key and the same model. Without one the button is simply not there and the rest of the page works as before.
+
+```
+ANTHROPIC_API_KEY=sk-ant-...
+ANTHROPIC_MODEL=claude-sonnet-5-5
+ANTHROPIC_VERSION=2026-10-21
+```
+
+The model is given only what the group told us — the trip's own fields and the preferences they typed — and answers against a schema the server defines. Everything it returns is checked before it is shown: a day needs a title and a number inside the trip's own length, a stop needs a title and real times, a cost must be a number, and a category must be one the app knows.
+
+**The draft never saves itself.** It comes back as a proposal, and the only way into the trip is to open it in the editor, change what you want and press save. The places it names are names it wrote — there is no trusted place catalogue in this project, so nothing can be marked as verified, and the page says so.
+
+Calls are limited to 5 an hour per user, and only happen when the traveller asks for a draft — never on a page load. A full draft takes about thirty-five seconds, so the app raises its own execution limit above the client's timeout; if the model is slow the client gives up first and the traveller is told plainly that nothing changed.
 
 ### Running on Laravel Herd
 
@@ -197,7 +287,7 @@ The two sets of variables have different jobs. `REVERB_*` is where **Laravel** r
 php artisan test
 ```
 
-288 tests, 2141 assertions.
+674 tests, 4102 assertions.
 
 ## Notes
 
@@ -207,6 +297,8 @@ php artisan test
 - **An image's pixel dimensions are a memory limit, not just a file-size one.** Cover photos are rejected above 6000px on either side before anything decodes them.
 - **Filters live in the URL, not in Vue state.** The browse page sends a partial reload with a new query string and lets the server be the source of truth, which is what makes refresh and the back button work for free.
 - **An unread count is per member.** `last_read_at` sits on the `conversation_user` pivot, so two people in the same room can have different unread counts.
+- **A safety endpoint answers with the page, not with a piece of JSON.** Inertia puts a prop at `page.props.share`; a bare `{"share": {...}}` body is not a page, so `page.props.share` is `undefined` and the panel silently shows the wrong thing. Every endpoint the safety panel calls answers `back()`, so the trip page is re-rendered and the panel is set from **the server's own view**. The browser is never the one saying a share is running.
+- **The server decides when a share ends.** The browser asks for a duration; the server works out `expires_at` and refuses a longer request rather than quietly shortening it. A client clock is not trusted with a safety timer.
 - **`broadcastAs()` sets the name the browser listens for.** Without it Laravel broadcasts as `App.Events\MessageSent` and the client is listening on `.message.sent` — the two never match and the room silently stays empty.
 - **`laravel-echo` v2 has no `Echo.user()`.** That method arrived in v3. On v2, subscribe to a user channel by name: `Echo.private('App.Models.User.{id}')`.
 - **A missing model throws `ModelNotFoundException`, not `NotFoundHttpException`.** The slug binding returns `null`, and the error handler in `bootstrap/app.php` has to cover both.
@@ -225,12 +317,61 @@ php artisan test
 - **A nav row on a phone has to be `whitespace-nowrap`.** Four links plus the logo do not fit in 390px, and a wrapping link silently doubles the height of the bar.
 - **A prop is matched case-sensitively against the camelised incoming key.** Vue's `camelize` turns hyphens into capitals and leaves underscores alone. Inertia spreads the page props raw, so a server key like `can_manage` arrives as `can_manage` and its `defineProps` entry must be spelled `can_manage`. A parent passing `:can-participate` to a child arrives as `canParticipate`, so the child's declaration must be `canParticipate`. A mismatch is silent — the prop simply keeps its default, and the button it gates never appears.
 - **A JSON column cannot be searched for a nested key.** `whereJsonContains('meta->poll->question', …)` matches on the *whole* column value, not on one key inside it, so a seeder that keyed its poll on the question still added a second copy every run. Seeded chat rooms are emptied and refilled instead.
+- **`validated()` only returns the keys that have a rule.** A repeater row's `id` has no rule by default, so it is stripped from the validated data and the row is **created** again instead of updated. Every repeater field needs an `id` rule, or the save collides with its own unique constraint.
+- **The Anthropic API puts a `thinking` block before the text block.** `content.0.text` is not the answer — the text block has to be searched for. And `max_tokens` counts the thinking, so too low a limit brings the response back with `stop_reason: max_tokens` and no text at all.
+- **`ConnectionException` has no `response` property.** A retry callback that reads `$exception->response` raises a warning on a timeout — the exception has to be checked for a `RequestException` first.
+- **Laravel 13 has no `time` cast.** A `time` column cast as `datetime` gets today's date glued onto it, so the value is a different day from one day to the next. The model keeps the `H:i` string itself.
+- **Money in a form has to be converted on both edges.** The database holds integer minor units and the field shows whole amounts, so every amount is divided on load and multiplied on save. Getting one edge wrong multiplies the amount by a hundred.
+- **A malformed provider answer is dropped silently, and that is worth knowing.** The place cleaner rejects a row it cannot read a name from, so a nested array arrives as "no places found" rather than as an error. The failure is safe — the app never invents a position — but it is quiet, so the guard is covered by tests from the app's side as well as from the provider's.
+- **A stop belongs to an itinerary day, not to the trip.** `itinerary_stops` has `tour_itinerary_day_id` and no `tour_plan_id`, so the trip's mapped stops are a `hasManyThrough` with the column names spelled out. The `whereNotNull` checks are qualified by table so they cannot collide with the join.
+- **There is no `view` method on `TourPlanPolicy`.** Visibility is decided by `abort_unless($tour->isVisibleTo($user), 404)` — a trip the reader may not find is a **404, not a 403**, because a 403 would tell them the trip exists. Any new page that reads a trip must use the same rule as the trip page.
+- **The map needs no library.** The base layer is an OSM tile server and the server projects the coordinates with the Mercator formula, so the bundle carries no secret and the page needs no third-party JavaScript to work.
 - **An operator's website is not a fixed shape.** Every booking site expects its own query keys and its own date format, so the seeded template names its own placeholders (`{from_city}`, `{departure_date}`) and the server fills whichever ones it finds. Hard-coding one URL shape for all twelve operators meant eight of them 404'd. The ones that do not sell tickets online get a `tel:` link to the counter instead — a dead link is worse than no link.
 - **`hasMany()` infers the foreign key from the model name.** `BusProvider::services()` inferred `bus_provider_id` but the column is `provider_id`, so the relation threw on every use. The column is named explicitly.
 - **A secure page refuses an insecure websocket.** A `ws://` socket on `https://tourmate.test` is blocked as mixed content, and the block is silent — Echo still subscribes to the channels, but no socket is ever opened, so the pages just stop updating. The socket has to reach Reverb through a hostname with a certificate the browser trusts.
+- **A table is named for its model.** Every model in the repo names its table after itself, and Laravel resolves the name from the class — so a migration that invents a different name makes every write a 500: `no such table`. `TourAccommodation` resolves to `tour_accommodations`, and the migration has to agree.
+- **The same route parameter cannot be a slug on one route and an id on another.** The public property page is addressed by slug and the five moderation routes by row id. Laravel's implicit binding serves one or the other, so the public route gets its **own** parameter name — `{property}` — with its own `Route::bind`, and `{listing}` stays bound by id everywhere else. A global slug binding would have silently broken every moderation endpoint.
+- **A price that a provider changes is a price nobody has checked.** Editing the rate puts the listing back in the moderation queue and clears the verification, while an edit that leaves the price alone keeps the check. Both are enforced server-side, because a client that decides on its own whether a price is verified is not a check at all.
 - **`herd secure` on a proxy site replaces the proxy.** The proxy is written from a stub with `proxy_pass`; securing it afterwards rewrites the file from the ordinary site stub, which has no `proxy_pass` and answers the handshake with a 404. `herd proxy --secure <domain> <url>` does both in one step.
 - **A quoted env value is not the value.** `REVERB_SCHEME="http"` reaches JavaScript with its quotes, and `'"http"' === 'https'` is false for the wrong reason — the comparison has to strip them first.
 - **Tailwind only emits a class it can find as a whole word in a scanned file.** The content glob covered `resources/js/**/*.vue` but not `*.js`, so every colour in `avatarColors.js` was dropped and the avatars rendered as empty circles — with no error anywhere. The glob now covers `./resources/js/**/*.js`.
 - **A class assembled at runtime is never emitted.** `` `ring-${name}-100` `` scans as fragments, not as a class name, so it produces no CSS. The palette writes every class out in full instead.
 - **A sticky panel is measured from the top of the page, not the viewport.** The chat sidebar sits below the nav and the page header, so `lg:h-screen` made it 176px taller than the space it had and pushed its footer off the screen. It is sized `lg:h-[calc(100vh-11rem)]` instead, and the header row is `shrink-0` so the footer stays put.
 - **A function in a template must be called.** `{{ roomSubtitle }}` renders the function's own source; `{{ roomSubtitle(room) }}` renders what it returns.
+- **An error handler that covers only some statuses shows Laravel's own page for the rest.** A 405 fell through to the default handler, which printed `Symfony\Component\HttpKernel\Exception\MethodNotAllowedHttpException` to the reader. The handler now covers every status from 400 to 599, and `app/Support/ErrorScreen.php` holds the wording — `bootstrap/app.php` is loaded more than once in the test process, so a helper function declared there raises *"Cannot redeclare function"*.
+- **A message that names a route or a file is about the app's insides.** `ErrorScreen::message()` drops any message containing `route `, `/app/` or `SQLSTATE`, and any message that is nothing but a class name.
+- **A response that was already built must be let through.** The rate limiter throws its own 429 as an `HttpResponseException`, with the right body and `Retry-After` header. Rendering it again replaces it with a plain 500.
+- **Inertia only calls `onError` for Inertia responses that carry `props.errors`.** A 403 on an Inertia visit fires an "invalid" event instead, which swaps the whole page for an error screen. The poll claim is a plain `fetch` so a refusal stays a line of text under the poll.
+- **A synchronous broadcast can fail a request that already succeeded.** The events implement `ShouldBroadcastNow`, so with Reverb stopped the broadcast threw *after* the message was written — a 500 for a message that was saved. `app/Actions/BroadcastToRoom.php` catches it and logs a warning.
+- **A pinned-height scroller pushes the composer off the screen.** The chat scroller had `sm:h-[28rem] sm:flex-none`, so opening the poll panel kept its height and the composer ran past the bottom of the viewport. It now flexes (`min-h-0 flex-1`) and the poll panel is capped at `max-h-[14rem]`.
+- **An eager load that omits a column the payload reads returns null.** `ChatController::show()` loaded `'tourPlan:id,title,slug'`; when the payload grew the trip's destination and dates, the room page answered 500 — `toDateString() on null` — because those columns were never fetched. The projection names them now, and the payload reads them through a helper that returns null when the trip has none, so a direct chat says nothing rather than crashing.
+- **The same payload is built in two places with two different projections.** The inbox and the room each load the trip their own way, so a field added to the payload breaks whichever projection was missed. Two tests pin the trip fields on both.
+- **Padding goes on the wrong side of the content if you are not careful.** The inbox row's trailing icons were cleared with `pr-11`, but `padding-right` sits *after* the icons — so they ended up **under** the chevron, exactly the overlap it was meant to prevent. The clearance belongs on the button, whose `pr` ends the content box before the overlay begins.
+- **A gradient stretched over a long column reads as a smear.** The chat panel's wash stopped where the viewport ended, leaving a strip of bare page beside a long room list. The column now carries a **flat** tint of the room's colour, and the gradient stays inside the sticky panel where it reads as light.
+- **A sticky panel that is nearly as tall as the viewport cannot move.** The chat panel is `100vh - 13rem` and sticks at `top-6`. Sized at `100vh - 3rem` it was 852px in a 900px viewport — there was no room for it to stick, so the scroll extent pushed it up instead and its footer sat below the fold.
+- **Hiding a scrollbar takes two declarations, not one.** Firefox reads `scrollbar-width: none`; Chrome reads `::-webkit-scrollbar { display: none }`. The codebase had only the inline `[scrollbar-width:none]`, so Chrome drew a grey track down the edge of the chat panel. `.scroll-hidden` sets both.
+- **A row of initial-circles is unreadable at three letters.** The panel's conversation strip showed every room as a coloured circle of initials — *"TFPW"* and *"MTCSW"* do not fit in a circle. Each chip now carries a coloured dot beside the room's name.
+- **A 24px tick circle is too small to tap with a thumb.** The checklist's tick was 24×24, under the 32px minimum. The circle stays 24px — a bigger one crowds the 14px item text beside it — and a transparent 32px ring around it grows the hit area.
+- **A local copy of the props never sees the response to your own tap.** The trip page's checklist was a `ref` seeded from `props.checklist`, and it only changed from the **broadcast** — which goes `toOthers()`, so the person who tapped was excluded. Their own board sat unchanged until they reloaded. The board now follows `props.checklist`.
+- **A tap target's real size is not the size of the element you measure.** A 13px checkbox inside a 40px `<label>` is tapped through the label, and a button with a 32px `::after` ring is tapped through the ring. A sweep that measures the raw `<input>` or `<button>` reports both as too small.
+- **Money is stored in integer minor units, never as a float.** A float cannot represent `0.10` exactly, and six people do not divide evenly by six. Every amount in the database is a whole number of paisa or cents.
+- **A split hands the remainder out one minor unit at a time.** Six people sharing 100 paisa get 17, 17, 17, 17, 16, 16 — the shares always add back up to the amount, because the balances are read off the stored shares rather than recomputed.
+- **One trip has one currency.** Mixing currencies inside a single balance needs a conversion model, and there is no rate source in this project, so the trip picks one and every expense on it is in that currency.
+- **A paginator is not an array.** The Inertia prop path is `expenses.data.0.title`, not `expenses.0.title` — the rows are inside the paginator's `data` key.
+- **An action that returns details for a record must return the column names.** `StoreExpenseReceipt` returned `path`/`name`/`size` while the columns are `receipt_path`/`receipt_name`/`receipt_size`, so the merge wrote nothing and every receipt was silently dropped while the file sat orphaned on disk.
+- **A file cannot ride along with a JSON body.** The whole request has to be one `FormData`, and each array element is appended on its own — `data.append('participants[]', ids)` sends the word "Array" and the split comes out empty.
+- **`import('@inertiajs/vue3')` inside a submit handler is a promise, not a router.** The dynamic import defers the router by a tick, and the upload silently did nothing. The import is static.
+- **A modal closes on `onSuccess`, not on submit.** The form emitted a `saved` event that it never emitted, so the dialog stayed open over the record it had just saved.
+- **A post somebody may not see is a 404, not a 403.** A 403 confirms the post exists, which is itself a leak. Visibility is enforced in the **query** — `TravelPost::visibleTo()` — so a post you may not read is never loaded and cannot surface through a count, a search result, a pagination total or a direct URL.
+- **A duplicate like or a duplicate follow is stopped by the database, not by a check.** A `unique` constraint on `(travel_post_id, user_id)` and on `(follower_id, followed_id)` means two simultaneous clicks cannot both succeed — an application check has a race in it and a constraint does not.
+- **`belongsToMany` takes the pivot keys in a fixed order.** `belongsToMany(self::class, 'user_blocks', 'blocker_id', 'blocked_id')` — the third argument is the *parent's* pivot key and the fourth is the *related* one. Getting them the wrong way round records the relationship backwards, and the relation will not complain.
+- **The blocker is the person making the request, not the person in the route.** `POST /users/{user}/block` carries the person being blocked; the blocker is `$request->user()`. Using the route's `$user` as the blocker silently inverted every block.
+- **`$model->update()` drops any attribute that is not fillable, without a word.** The moderator's "mark as acted on" wrote a `status` that was never stored, so the queue kept showing the report as pending. `#[Fillable]` has to list the moderation columns.
+- **A soft-deleted parent's children need `forceDelete()`.** `post_comments` has `SoftDeletes`, so `$post->comments()->delete()` soft-deletes the comments instead of removing them, and they outlive the post they belong to.
+- **A mention can only reach somebody who could already read the post.** The name is resolved among the people who could see the post, never taken at face value — otherwise a `@name` would confirm that an account exists.
+- **`belongsToMany` on the pivot needs `syncWithoutDetaching`, not `attach`, when it must be idempotent.** A second block would otherwise trip the unique constraint and answer 500.
+- **One verb for both directions of a toggle, and the wrong one fails silently.** The un-like, un-follow and un-block routes are `DELETE`s. A `POST` to a `DELETE` route answers **409**, and the button simply stops responding — the like stays "Liked" forever. `router[liked.value ? 'post' : 'delete'](...)` picks the verb from the state.
+- **A helper that shadows its own props will read the wrong object.** `freshPost()` did `const props = page.props` inside a component whose props were already `props`, so `props.post.id` read the page's props — where there is no single post — and the card threw the moment the server answered. The page's props are named `shared`.
+- **`preserveState: true` freezes the component's props, but not the page's.** A button that reads the prop it was built with never changes. The card keeps its own copy of the like and the count, and reads the server's answer back out of `page.props`.
+- **A pagination component that is bound to one kind of list breaks every other page.** `PaginationLinks.vue` took a prop called `trips`, so the feed — which passed `posts` — gave it nothing, and the page threw on `last_page` of `undefined`. The prop is `paginator`: it is any paginator, and it is named for what it is.
+- **The demo seed has to cover every board the trip pages show.** The budget board and the expense board are two different things — one says what the trip is expected to cost, the other what has been paid. With only the budget seeded, the trip page showed an empty ledger and the balances had nothing to settle.

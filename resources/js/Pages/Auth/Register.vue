@@ -152,7 +152,10 @@ const submit = () => {
 
         <p class="mt-6 text-center text-sm text-ink-muted">
             Already have an account?
-            <Link :href="route('login')" class="link-brand">
+            <Link
+                :href="route('login')"
+                class="link-brand inline-flex min-h-[2rem] items-center"
+            >
                 Log in
             </Link>
         </p>

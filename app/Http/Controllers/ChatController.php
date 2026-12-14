@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\BroadcastToRoom;
 use App\Actions\StartConversation;
 use App\Actions\StoreChatPhoto;
 use App\Events\MessageSent;
@@ -63,7 +64,9 @@ class ChatController extends Controller
         $this->markRead($conversation, $user);
 
         $conversation->load([
-            'tourPlan:id,title,slug',
+            // The columns the inbox payload reads. The trip's title,
+            // destination and dates are all shown in the room header.
+            'tourPlan:id,title,slug,destination,start_date,end_date',
             'lastMessage',
             'members',
         ]);
@@ -157,7 +160,7 @@ class ChatController extends Controller
 
         // The websocket is an upgrade, never the thing that stores the
         // message: this is broadcast after the message is already saved.
-        broadcast(new MessageSent($message))->toOthers();
+        (new BroadcastToRoom())->handle(new MessageSent($message));
 
         return Redirect::route('chat.show', $conversation);
     }
@@ -221,7 +224,11 @@ class ChatController extends Controller
 
         $user = $request->user();
 
-        DB::transaction(function () use ($message, $validated, $user): void {
+        // Somebody else has it already — the first write wins. The
+        // refusal is a plain answer for the reader, not an error screen:
+        // the poll is one part of one message, and the rest of the
+        // conversation is still worth showing.
+        $taken = DB::transaction(function () use ($message, $validated, $user): bool {
             $locked = Message::query()->lockForUpdate()->findOrFail($message->id);
 
             $poll = $locked->meta['poll'] ?? null;
@@ -243,9 +250,8 @@ class ChatController extends Controller
                 abort(404);
             }
 
-            // Somebody else has it already — the first write wins.
             if ($claimed['claimed_by'] !== null && (int) $claimed['claimed_by'] !== $user->id) {
-                abort(403, 'Somebody else has already claimed this.');
+                return true;
             }
 
             $options = [];
@@ -262,11 +268,19 @@ class ChatController extends Controller
             $poll['options'] = $options;
 
             $locked->update(['meta' => ['poll' => $poll]]);
+
+            return false;
         });
+
+        if ($taken) {
+            return response()->json([
+                'message' => 'Somebody else has already claimed this.',
+            ], 403);
+        }
 
         $message->refresh()->load('attachments');
 
-        broadcast(new PollClaimed($message))->toOthers();
+        (new BroadcastToRoom())->handle(new PollClaimed($message));
 
         return response()->json([
             'poll' => $message->fresh()->meta['poll'],

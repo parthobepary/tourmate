@@ -1,5 +1,6 @@
 <script setup>
 import ApplicationLogo from '@/Components/ApplicationLogo.vue';
+import FlashMessage from '@/Components/FlashMessage.vue';
 import { Link } from '@inertiajs/vue3';
 
 defineProps({
@@ -132,6 +133,12 @@ defineProps({
                     <p v-if="subtitle" class="mt-2 text-sm text-ink-muted">
                         {{ subtitle }}
                     </p>
+                </div>
+
+                <!-- The message the server sends back after something
+                     happens — a password reset link, a confirmation. -->
+                <div class="mb-6">
+                    <FlashMessage />
                 </div>
 
                 <slot />

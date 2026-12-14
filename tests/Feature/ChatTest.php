@@ -49,6 +49,68 @@ class ChatTest extends TestCase
             );
     }
 
+    public function test_the_room_says_which_trip_it_belongs_to(): void
+    {
+        $planner = User::factory()->create();
+
+        $tour = TourPlan::factory()->create([
+            'user_id' => $planner->id,
+            'title' => 'Sajek Hill Trek',
+            'destination' => 'Sajek, Bandarban',
+            'start_date' => '2026-12-23',
+            'end_date' => '2026-12-26',
+        ]);
+
+        $group = app(StartConversation::class)->forTrip($tour);
+
+        // Both the inbox and the room itself show the trip behind the
+        // group. Each one loads the trip with its own column list, so
+        // both are checked here — a missing column in either projection
+        // makes the field come back null.
+        $this->actingAs($planner)
+            ->get('/chat')
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->component('Chat/Index')
+                ->where('conversations.0.tour_slug', $tour->slug)
+                ->where('conversations.0.tour_title', 'Sajek Hill Trek')
+                ->where('conversations.0.tour_destination', 'Sajek, Bandarban')
+                ->where('conversations.0.tour_dates', '2026-12-23 – 2026-12-26')
+            );
+
+        $this->actingAs($planner)
+            ->get("/chat/{$group->id}")
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->component('Chat/Show')
+                ->where('conversation.tour_slug', $tour->slug)
+                ->where('conversation.tour_title', 'Sajek Hill Trek')
+                ->where('conversation.tour_destination', 'Sajek, Bandarban')
+                ->where('conversation.tour_dates', '2026-12-23 – 2026-12-26')
+            );
+    }
+
+    public function test_a_room_without_a_trip_says_nothing_about_one(): void
+    {
+        // A direct chat has no trip behind it, so the trip fields are
+        // empty rather than half-filled.
+        $one = User::factory()->create();
+        $two = User::factory()->create();
+
+        $direct = app(StartConversation::class)->between($one, $two);
+
+        $this->actingAs($one)
+            ->get("/chat/{$direct->id}")
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->component('Chat/Show')
+                ->where('conversation.tour_slug', null)
+                ->where('conversation.tour_title', null)
+                ->where('conversation.tour_destination', null)
+                ->where('conversation.tour_dates', null)
+            );
+    }
+
     public function test_a_person_who_is_not_a_member_cannot_open_a_room(): void
     {
         $planner = User::factory()->create();

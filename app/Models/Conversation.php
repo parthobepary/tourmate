@@ -155,7 +155,29 @@ class Conversation extends Model
                 : $this->members()->count(),
             'muted' => $membership?->pivot->muted_at !== null,
             'tour_slug' => $this->tourPlan?->slug,
+            // The trip behind the room, so the inbox can say where the
+            // group is going without a second request.
+            'tour_title' => $this->tourPlan?->title,
+            'tour_destination' => $this->tourPlan?->destination,
+            'tour_dates' => $this->tourDates(),
         ];
+    }
+
+    /**
+     * The dates of the trip behind the room, as one line.
+     *
+     * A trip may have no dates yet, and a direct chat has no trip at all,
+     * so this says nothing rather than guessing.
+     */
+    private function tourDates(): ?string
+    {
+        $tour = $this->tourPlan;
+
+        if ($tour === null || $tour->start_date === null || $tour->end_date === null) {
+            return null;
+        }
+
+        return $tour->start_date->toDateString().' – '.$tour->end_date->toDateString();
     }
 
     /**
@@ -226,7 +248,7 @@ class Conversation extends Model
     protected function forInbox(Builder $query, User $user): void
     {
         $query->with([
-            'tourPlan:id,title,slug',
+            'tourPlan:id,title,slug,destination,start_date,end_date',
             'lastMessage',
             'members' => fn (BelongsToMany $query) => $query->withPivot([
                 'role',

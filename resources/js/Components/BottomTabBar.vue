@@ -17,6 +17,12 @@ const tabs = computed(() => [
         icon: 'M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z',
     },
     {
+        label: 'Feed',
+        href: route('posts.index'),
+        active: route().current('posts.index', 'posts.show', 'posts.create', 'posts.edit'),
+        icon: 'M4 5h16M4 12h16M4 19h10',
+    },
+    {
         label: 'Chat',
         href: route('chat.index'),
         active: route().current('chat.index', 'chat.show'),
@@ -27,6 +33,12 @@ const tabs = computed(() => [
         href: route('buses.index'),
         active: route().current('buses.index'),
         icon: 'M8 19v-6a2 2 0 012-2h4a2 2 0 012 2v6M5 19h14a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2zm1-7h12M7 15h.01M17 15h.01',
+    },
+    {
+        label: 'Stay',
+        href: route('accommodations.index'),
+        active: route().current('accommodations.index', 'accommodations.show'),
+        icon: 'M3 21h18M5 21V8l7-5 7 5v13M9 21v-6h6v6',
     },
     {
         label: 'Panel',

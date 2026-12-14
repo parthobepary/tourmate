@@ -38,6 +38,42 @@ defineProps({
                 >
                     {{ day.description }}
                 </p>
+
+                <!-- The stops of the day, in order. -->
+                <ol
+                    v-if="day.stops?.length"
+                    class="mt-3 space-y-1.5 border-l-2 border-line pl-3"
+                >
+                    <li
+                        v-for="stop in day.stops"
+                        :key="stop.id"
+                        class="text-xs text-ink-muted"
+                    >
+                        <span
+                            v-if="stop.starts_at"
+                            class="font-semibold tabular-nums text-ink"
+                        >
+                            {{ stop.starts_at }}
+                        </span>
+
+                        <span
+                            v-if="stop.starts_at"
+                            class="px-1"
+                        >·</span>
+
+                        <span class="font-medium text-ink">{{ stop.title }}</span>
+
+                        <span
+                            v-if="stop.place"
+                            class="px-1"
+                        >— {{ stop.place }}</span>
+
+                        <span
+                            v-if="stop.estimated_cost !== null"
+                            class="px-1"
+                        >· est. {{ stop.estimated_cost_display }}</span>
+                    </li>
+                </ol>
             </div>
         </div>
     </article>

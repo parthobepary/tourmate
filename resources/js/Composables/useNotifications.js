@@ -35,7 +35,18 @@ export function useNotifications() {
         // The name has to match the channel the server broadcasts on.
         channel = window.Echo.private(`App.Models.User.${userId}`);
 
-        ['interest.received', 'interest.accepted'].forEach((name) => {
+        const EVENTS = [
+            'interest.received',
+            'interest.accepted',
+            'post.liked',
+            'post.commented',
+            'user.followed',
+            'user.mentioned',
+            'trip.poll.created',
+            'sos.alert.raised',
+        ];
+
+        EVENTS.forEach((name) => {
             channel.listen(`.${name}`, (payload) => {
                 notifications.value = [
                     {
@@ -50,8 +61,19 @@ export function useNotifications() {
 
     onBeforeUnmount(() => {
         if (channel) {
-            channel.stopListening('.interest.received');
-            channel.stopListening('.interest.accepted');
+            [
+                'interest.received',
+                'interest.accepted',
+                'post.liked',
+                'post.commented',
+                'user.followed',
+                'user.mentioned',
+                'trip.poll.created',
+                'sos.alert.raised',
+            ].forEach((name) => {
+                channel.stopListening(`.${name}`);
+            });
+
             channel = null;
         }
     });

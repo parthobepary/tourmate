@@ -174,8 +174,8 @@ const ordered = computed(() => {
             />
         </template>
 
-        <div class="py-12">
-            <div class="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
+        <div class="page-body">
+            <div class="mx-auto max-w-5xl page-gutter">
                 <BusBody
                     :query="query"
                     :terminals="terminals"
@@ -201,8 +201,8 @@ const ordered = computed(() => {
     <div v-else class="min-h-screen bg-surface-page">
         <PublicNav wide />
 
-        <div class="py-10">
-            <div class="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
+        <div class="page-body">
+            <div class="mx-auto max-w-5xl page-gutter">
                 <PageHeader
                     title="Bus services"
                     description="Intercity services between the cities the trips run on, with a link to each operator's own booking site."

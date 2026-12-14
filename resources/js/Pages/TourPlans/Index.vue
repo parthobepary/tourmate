@@ -21,6 +21,11 @@ const props = defineProps({
         type: Array,
         default: () => [],
     },
+    // The kinds of trip, for the filter.
+    tripTypes: {
+        type: Object,
+        default: () => ({}),
+    },
 });
 
 const page = usePage();
@@ -40,11 +45,12 @@ const isLoggedIn = computed(() => Boolean(page.props.auth?.user));
             </PageHeader>
         </template>
 
-        <div class="py-12">
-            <div class="mx-auto max-w-6xl space-y-6 px-4 sm:px-6 lg:px-8">
+        <div class="page-body">
+            <div class="mx-auto max-w-6xl space-y-6 page-gutter">
                 <TourFilters
                     :filters="filters"
                     :destinations="destinations"
+                    :trip-types="tripTypes"
                 />
 
                 <BrowseTrips
@@ -58,8 +64,8 @@ const isLoggedIn = computed(() => Boolean(page.props.auth?.user));
     <div v-else class="min-h-screen bg-surface-page">
         <PublicNav wide />
 
-        <div class="py-10">
-            <div class="mx-auto max-w-6xl space-y-6 px-4 sm:px-6 lg:px-8">
+        <div class="page-body">
+            <div class="mx-auto max-w-6xl space-y-6 page-gutter">
                 <PageHeader
                     title="Open trips"
                     description="Trips people have planned and are taking applicants for."
@@ -70,6 +76,7 @@ const isLoggedIn = computed(() => Boolean(page.props.auth?.user));
                 <TourFilters
                     :filters="filters"
                     :destinations="destinations"
+                    :trip-types="tripTypes"
                 />
 
                 <BrowseTrips

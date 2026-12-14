@@ -3,16 +3,23 @@ import { Link } from '@inertiajs/vue3';
 
 defineProps({
     // The paginator from Laravel: current_page, last_page, links, etc.
-    trips: {
+    // It is any paginator — the prop is named for what it is rather
+    // than for the first thing that passed one.
+    paginator: {
         type: Object,
         required: true,
+    },
+    // What is being counted — "trips", "posts" and so on.
+    noun: {
+        type: String,
+        default: 'trips',
     },
 });
 
 // Laravel's paginator hands back a list of page descriptors. They are
 // strings for a plain page number, "..." for a gap, and objects for a
 // labelled link such as "Next".
-const pages = (trips) => trips.links ?? [];
+const pages = (paginator) => paginator.links ?? [];
 
 function isGap(page) {
     return typeof page === 'string';
@@ -49,17 +56,17 @@ function label(text) {
 
 <template>
     <nav
-        v-if="trips.last_page > 1"
+        v-if="paginator.last_page > 1"
         class="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4"
         aria-label="Pagination"
     >
         <p class="text-sm text-ink-muted">
-            Showing {{ trips.data.length }} of {{ trips.total }} trips.
-            Page {{ trips.current_page }} of {{ trips.last_page }}
+            Showing {{ paginator.data.length }} of {{ paginator.total }} {{ noun }}.
+            Page {{ paginator.current_page }} of {{ paginator.last_page }}
         </p>
 
         <div class="flex flex-wrap items-center gap-1">
-            <template v-for="(page, index) in pages(trips)" :key="index">
+            <template v-for="(page, index) in pages(paginator)" :key="index">
                 <span
                     v-if="isGap(page)"
                     class="px-2 text-sm text-ink-faint"
@@ -91,9 +98,9 @@ function label(text) {
     </nav>
 
     <p
-        v-else-if="trips.total > 0"
+        v-else-if="paginator.total > 0"
         class="border-t border-line pt-4 text-sm text-ink-muted"
     >
-        Showing {{ trips.data.length }} of {{ trips.total }} trips.
+        Showing {{ paginator.data.length }} of {{ paginator.total }} {{ noun }}.
     </p>
 </template>

@@ -610,10 +610,13 @@ function leave() {
                     </ul>
                 </div>
 
-                <!-- The messages. -->
+                <!-- The messages. The scroller takes what is left after
+                     the composer, so opening the poll panel shrinks the
+                     messages rather than pushing the composer off the
+                     screen. -->
                 <div
                     ref="scroller"
-                    class="min-h-0 flex-1 overflow-y-auto rounded-card border border-line bg-surface-card p-4 shadow-card sm:h-[28rem] sm:flex-none"
+                    class="min-h-0 flex-1 overflow-y-auto rounded-card border border-line bg-surface-card p-4 shadow-card"
                 >
                     <div
                         v-if="allMessages.length === 0"
@@ -767,10 +770,12 @@ function leave() {
                         </div>
                     </div>
 
-                    <!-- The poll being written. -->
+                    <!-- The poll being written. It is capped and scrolls
+                         inside itself, so a long poll never pushes the
+                         message box off the screen. -->
                     <div
                         v-if="showPoll"
-                        class="rounded-card border border-line bg-surface-card p-3"
+                        class="max-h-[14rem] overflow-y-auto rounded-card border border-line bg-surface-card p-3"
                     >
                         <input
                             v-model="pollQuestion"

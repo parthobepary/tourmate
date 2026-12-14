@@ -34,6 +34,14 @@ class HandleInertiaRequests extends Middleware
             'auth' => [
                 'user' => $request->user(),
             ],
+            // The flash message, so the page can tell the person what
+            // happened. Without this the message is written to the
+            // session and never seen.
+            'flash' => [
+                'success' => $request->session()->get('success'),
+                'status' => $request->session()->get('status'),
+                'error' => $request->session()->get('error'),
+            ],
         ];
     }
 }

@@ -1,6 +1,7 @@
 <script setup>
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import EmptyState from '@/Components/EmptyState.vue';
+import PageHeader from '@/Components/PageHeader.vue';
 import PostTripButton from '@/Components/PostTripButton.vue';
 import UserAvatar from '@/Components/UserAvatar.vue';
 import TourPlanCard from '@/Pages/TourPlans/Partials/TourPlanCard.vue';
@@ -38,14 +39,17 @@ const pendingReceived = computed(() =>
 
     <AuthenticatedLayout>
         <template #header>
-            <h1 class="text-xl font-semibold leading-tight text-ink">
-                Dashboard
-            </h1>
+            <PageHeader
+                title="Dashboard"
+                description="Your trips, your applications and the people waiting to join you."
+            />
         </template>
 
-        <div class="py-12">
-            <div class="mx-auto max-w-7xl space-y-8 px-4 sm:px-6 lg:px-8">
-                <!-- The three numbers that matter, up top. -->
+        <div class="page-body">
+            <div class="mx-auto max-w-6xl space-y-8 page-gutter">
+                <!-- The three numbers that matter, up top. The one that
+                     needs the traveller's attention is the coloured one,
+                     so the eye lands on it first. -->
                 <div class="grid gap-4 sm:grid-cols-3">
                     <div class="card px-5 py-4">
                         <p class="text-xs font-medium uppercase tracking-wide text-ink-faint">
@@ -56,11 +60,17 @@ const pendingReceived = computed(() =>
                         </p>
                     </div>
 
-                    <div class="card px-5 py-4">
+                    <div
+                        class="card px-5 py-4"
+                        :class="pendingReceived.length > 0 ? 'border-brand-100 bg-brand-50' : ''"
+                    >
                         <p class="text-xs font-medium uppercase tracking-wide text-ink-faint">
                             Waiting on you
                         </p>
-                        <p class="mt-1 text-2xl font-bold text-ink">
+                        <p
+                            class="mt-1 text-2xl font-bold"
+                            :class="pendingReceived.length > 0 ? 'text-brand-700' : 'text-ink'"
+                        >
                             {{ pendingReceived.length }}
                         </p>
                     </div>

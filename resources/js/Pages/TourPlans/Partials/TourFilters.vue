@@ -11,6 +11,11 @@ const props = defineProps({
         type: Array,
         default: () => [],
     },
+    // The kinds of trip, so the filter can offer a list.
+    tripTypes: {
+        type: Object,
+        default: () => ({}),
+    },
 });
 
 const { query, hasFilters, apply, set, setNow, reset } = useTourFilters(toRef(props, 'filters'));
@@ -70,6 +75,59 @@ const { query, hasFilters, apply, set, setNow, reset } = useTourFilters(toRef(pr
                     placeholder="Any budget"
                     class="input mt-1.5"
                     @change="setNow('budget_max', query.budget_max)"
+                />
+            </div>
+
+            <div>
+                <label for="filter-budget-min" class="label">
+                    Minimum budget (BDT)
+                </label>
+
+                <input
+                    id="filter-budget-min"
+                    v-model="query.budget_min"
+                    type="number"
+                    min="0"
+                    step="500"
+                    placeholder="Any budget"
+                    class="input mt-1.5"
+                    @change="setNow('budget_min', query.budget_min)"
+                />
+            </div>
+
+            <div>
+                <label for="filter-type" class="label">Kind of trip</label>
+
+                <select
+                    id="filter-type"
+                    v-model="query.trip_type"
+                    class="input mt-1.5"
+                    @change="setNow('trip_type', query.trip_type)"
+                >
+                    <option value="">Any kind</option>
+
+                    <option
+                        v-for="(label, value) in tripTypes"
+                        :key="value"
+                        :value="value"
+                    >
+                        {{ label }}
+                    </option>
+                </select>
+            </div>
+
+            <div>
+                <label for="filter-seats" class="label">Seats still free</label>
+
+                <input
+                    id="filter-seats"
+                    v-model="query.min_seats"
+                    type="number"
+                    min="1"
+                    max="30"
+                    placeholder="Any"
+                    class="input mt-1.5"
+                    @change="setNow('min_seats', query.min_seats)"
                 />
             </div>
 

@@ -4,6 +4,7 @@ import DangerButton from '@/Components/DangerButton.vue';
 import Lightbox from '@/Components/Lightbox.vue';
 import Modal from '@/Components/Modal.vue';
 import PublicNav from '@/Components/PublicNav.vue';
+import ReportDialog from '@/Components/ReportDialog.vue';
 import StatPill from '@/Components/StatPill.vue';
 import UserAvatar from '@/Components/UserAvatar.vue';
 import AvatarStack from '@/Components/AvatarStack.vue';
@@ -13,12 +14,16 @@ import TripChecklist from '@/Pages/TourPlans/Partials/TripChecklist.vue';
 import TripCover from '@/Pages/TourPlans/Partials/TripCover.vue';
 import TripItinerary from '@/Pages/TourPlans/Partials/TripItinerary.vue';
 import TripPlaces from '@/Pages/TourPlans/Partials/TripPlaces.vue';
+import TripAccommodations from '@/Pages/TourPlans/Partials/TripAccommodations.vue';
 import TripTasks from '@/Pages/TourPlans/Partials/TripTasks.vue';
+import PollComposer from '@/Pages/TourPlans/Partials/PollComposer.vue';
+import TripPolls from '@/Pages/TourPlans/Partials/TripPolls.vue';
+import TripSafety from '@/Pages/TourPlans/Partials/TripSafety.vue';
 import { statusClasses, statusLabels } from '@/Composables/tourStatus';
 import { useTourFormatting } from '@/Composables/useTourFormatting';
 import { useTripChannel } from '@/Composables/useTripChannel';
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 
 const props = defineProps({
     tour: {
@@ -65,6 +70,12 @@ const props = defineProps({
         type: Array,
         default: () => [],
     },
+    // The places the group is considering staying at. A shortlist is
+    // **not** a booking.
+    accommodations: {
+        type: Array,
+        default: () => [],
+    },
     tasks: {
         type: Array,
         default: () => [],
@@ -73,10 +84,33 @@ const props = defineProps({
         type: Array,
         default: () => [],
     },
+    polls: {
+        type: Array,
+        default: () => [],
+    },
     // Whether the reader may tick the checklist and claim a job.
     can_participate: {
         type: Boolean,
         default: false,
+    },
+    // Whether the reader may report this trip. The planner made the
+    // trip, so they have no reason to report it to a moderator.
+    can_report: {
+        type: Boolean,
+        default: false,
+    },
+    // Whether the reader may edit the trip. Only a planner may add a
+    // place to the trip's list.
+    can_edit: {
+        type: Boolean,
+        default: false,
+    },
+    // The safety panel's data — the people who may be told, the
+    // emergency numbers, the reader's own share and the shares they
+    // have been chosen to see.
+    safety: {
+        type: Object,
+        default: () => ({}),
     },
 });
 
@@ -85,6 +119,12 @@ const currentUserId = computed(() => page.props.auth?.user?.id);
 
 const confirmDelete = ref(false);
 const showApply = ref(false);
+
+// The report dialog for the trip.
+const showReport = ref(false);
+
+// The composer for a question put to the group.
+const showPollComposer = ref(false);
 
 // The gallery viewer.
 const showGallery = ref(false);
@@ -99,6 +139,32 @@ function openGallery(index) {
 // without a refresh.
 const liveChecklist = ref([...props.checklist]);
 const liveTasks = ref([...props.tasks]);
+const livePolls = ref([...props.polls]);
+
+// The person who taps the tick is not sent the broadcast — it goes to
+// the others in the room — so their own board would sit unchanged
+// until they reloaded. The response to their own tap comes back as
+// fresh props, so the board follows them.
+watch(
+    () => props.checklist,
+    (next) => {
+        liveChecklist.value = [...next];
+    },
+);
+
+watch(
+    () => props.tasks,
+    (next) => {
+        liveTasks.value = [...next];
+    },
+);
+
+watch(
+    () => props.polls,
+    (next) => {
+        livePolls.value = [...next];
+    },
+);
 
 useTripChannel(props.tour.id, (payload) => {
     if (payload.section === 'checklist') {
@@ -107,6 +173,10 @@ useTripChannel(props.tour.id, (payload) => {
 
     if (payload.section === 'tasks') {
         liveTasks.value = payload.payload;
+    }
+
+    if (payload.section === 'polls') {
+        livePolls.value = payload.payload;
     }
 });
 
@@ -276,6 +346,22 @@ function withdraw() {
                                     Delete
                                 </button>
                             </div>
+
+                            <!-- Reporting the trip. The planner made it,
+                                 so the button is only offered to the
+                                 other people reading it. -->
+                            <div
+                                v-else-if="can_report"
+                                class="flex shrink-0 items-center gap-3"
+                            >
+                                <button
+                                    type="button"
+                                    class="inline-flex min-h-[2.5rem] items-center px-1 text-sm text-ink-muted underline-offset-2 hover:text-ink hover:underline"
+                                    @click="showReport = true"
+                                >
+                                    Report this trip
+                                </button>
+                            </div>
                         </div>
 
                         <dl class="mt-6 grid gap-4 border-t border-line pt-6 sm:grid-cols-3">
@@ -344,7 +430,95 @@ function withdraw() {
                 <!-- The plan. -->
                 <TripItinerary :days="itinerary" />
 
-                <TripPlaces :places="places" />
+                <!-- The full itinerary, with the stops in each day and the
+                     budget the group expects. -->
+                <Card v-if="can_participate">
+                    <div class="flex flex-wrap items-center justify-between gap-4">
+                        <div>
+                            <h2 class="section-title">Itinerary and budget</h2>
+
+                            <p class="mt-1 text-sm text-ink-muted">
+                                The stops in each day, what the group expects to
+                                spend, and the notes on the plan.
+                            </p>
+                        </div>
+
+                        <Link
+                            :href="route('tours.itinerary.index', tour.slug)"
+                            class="btn-secondary"
+                        >
+                            Open the plan
+                        </Link>
+                    </div>
+                </Card>
+
+                <TripPlaces
+                    :places="places"
+                    :can-edit="can_edit"
+                    :tour-slug="tour.slug"
+                />
+
+                <!-- Where the group is thinking of staying. A shortlist,
+                     not a booking. -->
+                <TripAccommodations
+                    :accommodations="accommodations"
+                    :can-edit="can_edit"
+                    :tour-id="tour.id"
+                    :tour-slug="tour.slug"
+                />
+
+                <!-- The trip on a map, and the weather where it is
+                     going. Both fail quietly — a trip with no place
+                     that has a position still shows everything else. -->
+                <Card>
+                    <div class="flex flex-wrap items-center justify-between gap-4">
+                        <div>
+                            <h2 class="section-title">Map and weather</h2>
+
+                            <p class="mt-1 text-sm text-ink-muted">
+                                Where the places on this trip are, and what the weather is
+                                like where the trip is going.
+                            </p>
+                        </div>
+
+                        <div class="flex flex-wrap items-center gap-2">
+                            <Link
+                                :href="route('weather.show', { destination: tour.destination })"
+                                class="btn-secondary"
+                            >
+                                Weather
+                            </Link>
+                            <Link
+                                :href="route('tours.map.show', tour.slug)"
+                                class="btn-secondary"
+                            >
+                                Open the map
+                            </Link>
+                        </div>
+                    </div>
+                </Card>
+
+                <!-- The trip's shared money. Only the people on the trip
+                     may open it, so the link is for them. -->
+                <Card v-if="can_participate">
+                    <div class="flex flex-wrap items-center justify-between gap-4">
+                        <div>
+                            <h2 class="section-title">Expenses</h2>
+
+                            <p class="mt-1 text-sm text-ink-muted">
+                                What the trip has spent, who paid, and what
+                                is left to settle.
+                            </p>
+                        </div>
+
+                        <Link
+                            :href="route('tours.expenses.index', tour.slug)"
+                            class="btn-secondary"
+                        >
+                            Open expenses
+                        </Link>
+                    </div>
+                </Card>
 
                 <!-- The board. Anything on the trip can be ticked off. -->
                 <TripChecklist
@@ -358,6 +532,52 @@ function withdraw() {
                     :tour-slug="tour.slug"
                     :can-participate="can_participate"
                     :current-user-id="currentUserId"
+                />
+
+                <!-- The questions put to the group. -->
+                <TripPolls
+                    :polls="livePolls"
+                    :tour-slug="tour.slug"
+                    :can-participate="can_participate"
+                    :can-edit="can_edit"
+                    :current-user-id="currentUserId"
+                />
+
+                <!-- The button that opens the composer. -->
+                <Card v-if="can_edit">
+                    <div class="flex flex-wrap items-center justify-between gap-4">
+                        <div>
+                            <h2 class="section-title">Ask the group</h2>
+
+                            <p class="mt-1 text-sm text-ink-muted">
+                                Put a question to everybody on the trip — where
+                                to go, which bus, which house — and close it
+                                when the group has decided.
+                            </p>
+                        </div>
+
+                        <button
+                            type="button"
+                            class="btn-primary"
+                            @click="showPollComposer = true"
+                        >
+                            Ask a question
+                        </button>
+                    </div>
+                </Card>
+
+                <!-- The safety panel. The emergency numbers are shown to
+                     everybody — the last thing a traveller should have to
+                     do in a strange place is sign in. -->
+                <TripSafety
+                    :tour="tour"
+                    :can-participate="can_participate"
+                    :people="safety.people ?? []"
+                    :resources="safety.resources ?? {}"
+                    :my-share="safety.my_share ?? null"
+                    :visible-shares="safety.visible_shares ?? []"
+                    :checkins="safety.checkins ?? []"
+                    :alerts="safety.alerts ?? []"
                 />
 
                 <Card>
@@ -551,7 +771,7 @@ function withdraw() {
                             Log in or
                             <Link
                                 :href="route('login')"
-                                class="inline-block py-1 font-medium text-brand-700 hover:text-brand-800 hover:underline"
+                                class="inline-flex min-h-[2rem] items-center font-medium text-brand-700 hover:text-brand-800 hover:underline"
                             >
                                 create an account
                             </Link>
@@ -566,6 +786,12 @@ function withdraw() {
             :show="showApply"
             :trip-slug="tour.slug"
             @close="showApply = false"
+        />
+
+        <PollComposer
+            :show="showPollComposer"
+            :tour-slug="tour.slug"
+            @close="showPollComposer = false"
         />
 
         <Lightbox
@@ -605,5 +831,14 @@ function withdraw() {
                 </div>
             </div>
         </Modal>
+
+        <!-- Reporting the trip to a moderator. -->
+        <ReportDialog
+            :show="showReport"
+            subject-key="tour_plan_id"
+            :subject-id="tour.id"
+            :subject-name="tour.title"
+            @close="showReport = false"
+        />
     </div>
 </template>

@@ -1,4 +1,5 @@
 <script setup>
+import BudgetBuilder from '@/Components/BudgetBuilder.vue';
 import ChecklistBuilder from '@/Components/ChecklistBuilder.vue';
 import FormSection from '@/Components/FormSection.vue';
 import InputError from '@/Components/InputError.vue';
@@ -35,6 +36,32 @@ const props = defineProps({
         type: Array,
         default: () => [],
     },
+    // The currencies a trip may be priced in.
+    currencies: {
+        type: Array,
+        default: () => ['BDT'],
+    },
+    // The budget headings a trip may be estimated under.
+    categories: {
+        type: Array,
+        default: () => ['transport', 'accommodation', 'food', 'tickets', 'shopping', 'other'],
+    },
+    // How many of each currency's small unit make one whole one. The
+    // server sends it, so a currency with a different scale would not
+    // break the form.
+    scales: {
+        type: Object,
+        default: () => ({ BDT: 100 }),
+    },
+    // Who may find the trip, and what kind of trip it is.
+    visibilities: {
+        type: Array,
+        default: () => [],
+    },
+    tripTypes: {
+        type: Array,
+        default: () => [],
+    },
     // Where the form posts to.
     submitUrl: {
         type: String,
@@ -49,6 +76,74 @@ const props = defineProps({
 });
 
 const isEditing = computed(() => props.tour !== null);
+
+// The budget headings, for the stops and the estimates.
+const budgetCategories = computed(() => props.categories);
+
+// Every currency this app knows has a hundred of the small unit to one
+// whole one, so a whole amount is the stored amount divided by a
+// hundred. The database holds the small unit, because a float cannot
+// represent 0.10 exactly — but a person types whole amounts, so the
+// fields show whole amounts and the request carries the small unit.
+
+/**
+ * The scale of the trip's currency.
+ */
+const scale = computed(() => props.scales[props.tour?.currency ?? 'BDT'] ?? 100);
+
+/**
+ * A stored amount as the whole amount a person would type.
+ */
+function toMajor(amount) {
+    if (amount === '' || amount === null || amount === undefined) {
+        return '';
+    }
+
+    const number = Number(amount);
+
+    if (! Number.isFinite(number)) {
+        return '';
+    }
+
+    return Number((number / scale.value).toFixed(2));
+}
+
+/**
+ * A whole amount as the stored amount.
+ */
+function toMinor(amount) {
+    if (amount === '' || amount === null || amount === undefined) {
+        return null;
+    }
+
+    const number = Number(amount);
+
+    if (! Number.isFinite(number)) {
+        return null;
+    }
+
+    return Math.round(number * scale.value);
+}
+
+/**
+ * The trip's rows with their amounts shown as whole amounts.
+ *
+ * The rows arrive from the server in the currency's small unit. The
+ * fields show whole amounts, so they are converted on the way in.
+ */
+function inMajorUnits(rows, keys) {
+    return (rows ?? []).map((row) => {
+        const copy = { ...row };
+
+        keys.forEach((key) => {
+            if (key in copy) {
+                copy[key] = toMajor(copy[key]);
+            }
+        });
+
+        return copy;
+    });
+}
 
 // This component owns the form so the values the user types and the request
 // that is sent can never drift apart.
@@ -65,8 +160,17 @@ const form = useForm({
     end_date: props.tour?.end_date ?? '',
     budget_min: props.tour?.budget_min ?? '',
     budget_max: props.tour?.budget_max ?? '',
+    // One trip has one currency. Every expense recorded on it is in
+    // this currency, so the balances can be added up without a rate.
+    currency: props.tour?.currency ?? 'BDT',
     max_members: props.tour?.max_members ?? 8,
     status: props.tour?.status ?? 'open',
+    // Who may find the trip. A trip kept out of the list has a link but
+    // is not advertised to everybody.
+    visibility: props.tour?.visibility ?? 'public',
+    // What kind of trip it is, so somebody looking for a beach does not
+    // have to read every hill trek to find one.
+    trip_type: props.tour?.trip_type ?? '',
     cover_image: null,
 
     // The gallery. It starts as an empty array because useForm deep-clones
@@ -77,9 +181,20 @@ const form = useForm({
     // Every repeater field is declared here, because useForm only sends the
     // keys it was created with.
     checklist: props.content?.checklist ?? [],
-    itinerary: props.content?.itinerary ?? [],
+    itinerary: (props.content?.itinerary ?? []).map((day) => ({
+        ...day,
+        // A stop's estimate is stored in the currency's small unit, but
+        // the field shows a whole amount.
+        stops: (day.stops ?? []).map((stop) => ({
+            ...stop,
+            estimated_cost: toMajor(stop.estimated_cost),
+        })),
+    })),
     places: props.content?.places ?? [],
     tasks: props.content?.tasks ?? [],
+    // The budget estimates are stored in the currency's small unit, but
+    // the field shows a whole amount.
+    budget_estimates: inMajorUnits(props.content?.budget_estimates, ['estimated_amount']),
 });
 
 const {
@@ -95,6 +210,7 @@ const checklistErrors = computed(() => forSection('checklist'));
 const itineraryErrors = computed(() => forSection('itinerary'));
 const placesErrors = computed(() => forSection('places'));
 const tasksErrors = computed(() => forSection('tasks'));
+const budgetErrors = computed(() => forSection('budget_estimates'));
 
 // The sections that have something in them. The composer only opens the
 // ones that need attention.
@@ -102,6 +218,7 @@ const checklist = ref(form.checklist);
 const itinerary = ref(form.itinerary);
 const places = ref(form.places);
 const tasks = ref(form.tasks);
+const budgetEstimates = ref(form.budget_estimates);
 
 // The chip row under the body jumps straight to a section. Each
 // section is held by a ref so the chip can open it.
@@ -109,12 +226,14 @@ const checklistSection = ref(null);
 const itinerarySection = ref(null);
 const placesSection = ref(null);
 const tasksSection = ref(null);
+const budgetSection = ref(null);
 
 const sectionRefs = {
     checklist: checklistSection,
     itinerary: itinerarySection,
     places: placesSection,
     tasks: tasksSection,
+    budget: budgetSection,
 };
 
 // One list of the sections, so the chip row and the section triggers
@@ -147,6 +266,13 @@ const SECTIONS = [
         hint: 'Jobs for the group, and who is doing them',
         icon: 'M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z',
         rows: tasks,
+    },
+    {
+        key: 'budget',
+        label: 'Budget',
+        hint: 'What the group expects to spend',
+        icon: 'M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z',
+        rows: budgetEstimates,
     },
 ];
 
@@ -184,9 +310,34 @@ function prune() {
         .map(({ _key, ...row }) => row);
 
     form.checklist = dense(checklist.value);
-    form.itinerary = dense(itinerary.value);
     form.places = dense(places.value);
     form.tasks = dense(tasks.value);
+
+    // The days carry their own stops, and the stops are pruned the same
+    // way — a blank stop is dropped on both sides.
+    form.itinerary = itinerary.value
+        .filter((row) => (row.title ?? '').trim() !== '')
+        .map(({ _key, ...row }) => ({
+            ...row,
+            stops: (row.stops ?? [])
+                .filter((stop) => (stop.title ?? '').trim() !== '')
+                .map(({ _key: stopKey, ...stop }) => ({
+                    ...stop,
+                    // The whole amount the user typed becomes the small
+                    // unit the database holds.
+                    estimated_cost: toMinor(stop.estimated_cost),
+                })),
+        }));
+
+    // A budget line with no amount and no heading is not a line. A
+    // heading with an amount of zero is — "transport is free" is a real
+    // thing somebody meant.
+    form.budget_estimates = budgetEstimates.value
+        .filter((row) => (row.category ?? '').trim() !== '')
+        .map(({ _key, ...row }) => ({
+            ...row,
+            estimated_amount: toMinor(row.estimated_amount),
+        }));
 }
 
 function submit() {
@@ -287,7 +438,7 @@ function submit() {
                 </div>
             </div>
 
-            <div class="grid gap-6 sm:grid-cols-2">
+            <div class="grid gap-6 sm:grid-cols-3">
                 <div>
                     <InputLabel for="budget_min" value="Budget from" />
 
@@ -300,7 +451,7 @@ function submit() {
                         placeholder="4000"
                     />
 
-                    <p class="hint">Per person, in your own currency.</p>
+                    <p class="hint">Per person.</p>
 
                     <InputError class="mt-2" :message="form.errors?.budget_min" />
                 </div>
@@ -318,6 +469,30 @@ function submit() {
                     />
 
                     <InputError class="mt-2" :message="form.errors?.budget_max" />
+                </div>
+
+                <div>
+                    <InputLabel for="currency" value="Currency" />
+
+                    <select
+                        id="currency"
+                        v-model="form.currency"
+                        class="input mt-1.5"
+                    >
+                        <option
+                            v-for="code in currencies"
+                            :key="code"
+                            :value="code"
+                        >
+                            {{ code }}
+                        </option>
+                    </select>
+
+                    <p class="hint">
+                        Every expense on this trip is in this currency.
+                    </p>
+
+                    <InputError class="mt-2" :message="form.errors?.currency" />
                 </div>
             </div>
 
@@ -339,6 +514,60 @@ function submit() {
                 </p>
 
                 <InputError class="mt-2" :message="form.errors?.max_members" />
+            </div>
+
+            <!-- What kind of trip it is, and who may find it. -->
+            <div class="grid gap-6 sm:grid-cols-2">
+                <div>
+                    <InputLabel for="trip_type" value="Kind of trip" />
+
+                    <select
+                        id="trip_type"
+                        v-model="form.trip_type"
+                        class="input mt-1.5"
+                    >
+                        <option value="">Not sure yet</option>
+
+                        <option
+                            v-for="(label, value) in tripTypes"
+                            :key="value"
+                            :value="value"
+                        >
+                            {{ label }}
+                        </option>
+                    </select>
+
+                    <p class="hint">
+                        This is how people filter the trip list.
+                    </p>
+
+                    <InputError class="mt-2" :message="form.errors?.trip_type" />
+                </div>
+
+                <div>
+                    <InputLabel for="visibility" value="Who can find it" />
+
+                    <select
+                        id="visibility"
+                        v-model="form.visibility"
+                        class="input mt-1.5"
+                    >
+                        <option value="public">
+                            Everybody — list it publicly
+                        </option>
+
+                        <option value="listed">
+                            Only people with the link
+                        </option>
+                    </select>
+
+                    <p class="hint">
+                        A trip kept out of the list still has its own link.
+                        The people you approve can always open it.
+                    </p>
+
+                    <InputError class="mt-2" :message="form.errors?.visibility" />
+                </div>
             </div>
 
             <div>
@@ -451,6 +680,7 @@ function submit() {
                         v-else-if="section.key === 'itinerary'"
                         v-model="itinerary"
                         v-model:errors="itineraryErrors"
+                        :categories="budgetCategories"
                     />
                     <PlacesBuilder
                         v-else-if="section.key === 'places'"
@@ -458,10 +688,16 @@ function submit() {
                         v-model:errors="placesErrors"
                     />
                     <TasksBuilder
-                        v-else
+                        v-else-if="section.key === 'tasks'"
                         v-model="tasks"
                         v-model:errors="tasksErrors"
                         :planners="planners"
+                    />
+                    <BudgetBuilder
+                        v-else
+                        v-model="budgetEstimates"
+                        v-model:errors="budgetErrors"
+                        :categories="budgetCategories"
                     />
                 </FormSection>
             </div>

@@ -2,9 +2,12 @@
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import Card from '@/Components/Card.vue';
 import DeleteUserForm from './Partials/DeleteUserForm.vue';
+import EmergencyContactsForm from './Partials/EmergencyContactsForm.vue';
 import UpdatePasswordForm from './Partials/UpdatePasswordForm.vue';
 import UpdateProfileInformationForm from './Partials/UpdateProfileInformationForm.vue';
+import UpdateTravelPreferencesForm from './Partials/UpdateTravelPreferencesForm.vue';
 import { Head } from '@inertiajs/vue3';
+import { usePage } from '@inertiajs/vue3';
 
 defineProps({
     mustVerifyEmail: {
@@ -17,7 +20,26 @@ defineProps({
         type: Array,
         default: () => [],
     },
+    preferences: {
+        type: Object,
+        default: () => ({}),
+    },
+    travelStyles: {
+        type: Object,
+        default: () => ({}),
+    },
+    paces: {
+        type: Object,
+        default: () => ({}),
+    },
+    // The traveller's own emergency contacts. Private to them.
+    contacts: {
+        type: Array,
+        default: () => [],
+    },
 });
+
+const user = usePage().props.auth.user;
 </script>
 
 <template>
@@ -25,28 +47,47 @@ defineProps({
 
     <AuthenticatedLayout>
         <template #header>
-            <h1 class="text-xl font-semibold leading-tight text-ink">
-                Profile
-            </h1>
+            <div>
+                <h1 class="page-title">Profile</h1>
+
+                <p class="mt-1.5 text-sm text-ink-muted">
+                    Your details, your photo and your password.
+                </p>
+            </div>
         </template>
 
-        <div class="py-12">
-            <div class="mx-auto max-w-7xl space-y-6 px-4 sm:px-6 lg:px-8">
+        <div class="page-body">
+            <div class="mx-auto max-w-3xl space-y-6 page-gutter">
                 <Card>
                     <UpdateProfileInformationForm
                         :must-verify-email="mustVerifyEmail"
                         :status="status"
                         :genders="genders"
-                        class="max-w-xl"
                     />
                 </Card>
 
                 <Card>
-                    <UpdatePasswordForm class="max-w-xl" />
+                    <UpdateTravelPreferencesForm
+                        :preferences="preferences"
+                        :travel-styles="travelStyles"
+                        :paces="paces"
+                    />
+                </Card>
+
+                <!-- The people somebody should call if the traveller
+                     cannot reach their own phone. -->
+                <Card>
+                    <EmergencyContactsForm :contacts="contacts" />
                 </Card>
 
                 <Card>
-                    <DeleteUserForm class="max-w-xl" />
+                    <UpdatePasswordForm />
+                </Card>
+
+                <!-- The dangerous one, on its own and clearly separate
+                     from the rest. -->
+                <Card class="border-danger-100">
+                    <DeleteUserForm />
                 </Card>
             </div>
         </div>

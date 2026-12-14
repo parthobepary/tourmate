@@ -4,6 +4,7 @@ import AppLogo from '@/Components/AppLogo.vue';
 import BottomTabBar from '@/Components/BottomTabBar.vue';
 import Dropdown from '@/Components/Dropdown.vue';
 import DropdownLink from '@/Components/DropdownLink.vue';
+import FlashMessage from '@/Components/FlashMessage.vue';
 import NavLink from '@/Components/NavLink.vue';
 import NotificationBell from '@/Components/NotificationBell.vue';
 import ResponsiveNavLink from '@/Components/ResponsiveNavLink.vue';
@@ -65,6 +66,13 @@ const props = defineProps({
                                 </NavLink>
 
                                 <NavLink
+                                    :href="route('posts.index')"
+                                    :active="route().current('posts.index', 'posts.show', 'posts.create', 'posts.edit')"
+                                >
+                                    Feed
+                                </NavLink>
+
+                                <NavLink
                                     :href="route('chat.index')"
                                     :active="route().current('chat.index', 'chat.show')"
                                 >
@@ -76,6 +84,27 @@ const props = defineProps({
                                     :active="route().current('buses.index')"
                                 >
                                     Buses
+                                </NavLink>
+
+                                <NavLink
+                                    :href="route('places.index')"
+                                    :active="route().current('places.index', 'places.show', 'places.saved.list')"
+                                >
+                                    Places
+                                </NavLink>
+
+                                <NavLink
+                                    :href="route('accommodations.index')"
+                                    :active="route().current('accommodations.index', 'accommodations.show')"
+                                >
+                                    Stay
+                                </NavLink>
+
+                                <NavLink
+                                    :href="route('partners.index')"
+                                    :active="route().current('partners.index')"
+                                >
+                                    Travellers
                                 </NavLink>
                             </div>
                         </div>
@@ -195,6 +224,13 @@ const props = defineProps({
                         </ResponsiveNavLink>
 
                         <ResponsiveNavLink
+                            :href="route('posts.index')"
+                            :active="route().current('posts.index', 'posts.show', 'posts.create', 'posts.edit')"
+                        >
+                            Feed
+                        </ResponsiveNavLink>
+
+                        <ResponsiveNavLink
                             :href="route('chat.index')"
                             :active="route().current('chat.index', 'chat.show')"
                         >
@@ -206,6 +242,27 @@ const props = defineProps({
                             :active="route().current('buses.index')"
                         >
                             Buses
+                        </ResponsiveNavLink>
+
+                        <ResponsiveNavLink
+                            :href="route('places.index')"
+                            :active="route().current('places.index', 'places.show', 'places.saved.list')"
+                        >
+                            Places
+                        </ResponsiveNavLink>
+
+                        <ResponsiveNavLink
+                            :href="route('accommodations.index')"
+                            :active="route().current('accommodations.index', 'accommodations.show')"
+                        >
+                            Stay
+                        </ResponsiveNavLink>
+
+                        <ResponsiveNavLink
+                            :href="route('partners.index')"
+                            :active="route().current('partners.index')"
+                        >
+                            Travellers
                         </ResponsiveNavLink>
                     </div>
 
@@ -260,6 +317,21 @@ const props = defineProps({
                     <slot name="header" />
                 </div>
             </header>
+
+            <!-- The message the server sends back after something
+                 happens. It sits above the page content rather than
+                 inside it, so it does not push the page around and it
+                 is visible on every page that has one. -->
+            <div
+                v-if="! fullHeight"
+                class="shrink-0 border-b border-line bg-surface-card"
+            >
+                <div
+                    class="mx-auto max-w-7xl px-4 py-3 sm:px-6 lg:px-8"
+                >
+                    <FlashMessage />
+                </div>
+            </div>
 
             <!-- Page Content -->
             <main

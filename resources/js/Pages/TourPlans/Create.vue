@@ -10,6 +10,30 @@ defineProps({
         type: Array,
         default: () => [],
     },
+    // The currencies a trip may be priced in.
+    currencies: {
+        type: Array,
+        default: () => ['BDT'],
+    },
+    // The budget headings a trip may be estimated under.
+    categories: {
+        type: Array,
+        default: () => ['transport', 'accommodation', 'food', 'tickets', 'shopping', 'other'],
+    },
+    // How many of each currency's small unit make one whole one.
+    scales: {
+        type: Object,
+        default: () => ({ BDT: 100 }),
+    },
+    // Who may find the trip, and what kind of trip it is.
+    visibilities: {
+        type: Array,
+        default: () => [],
+    },
+    tripTypes: {
+        type: Array,
+        default: () => [],
+    },
 });
 </script>
 
@@ -24,11 +48,16 @@ defineProps({
             />
         </template>
 
-        <div class="py-12">
-            <div class="mx-auto max-w-3xl px-4 sm:px-6 lg:px-8">
+        <div class="page-body">
+            <div class="mx-auto max-w-3xl page-gutter">
                 <Card>
                     <TourPlanForm
                         :statuses="statuses"
+                        :currencies="currencies"
+                        :categories="categories"
+                        :scales="scales"
+                        :visibilities="visibilities"
+                        :trip-types="tripTypes"
                         :submit-url="route('tours.store')"
                     />
                 </Card>

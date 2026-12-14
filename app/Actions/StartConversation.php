@@ -115,7 +115,7 @@ class StartConversation
 
         $conversation->update(['last_message_at' => $message->created_at]);
 
-        broadcast(new MessageSent($message))->toOthers();
+        (new BroadcastToRoom())->handle(new MessageSent($message));
 
         return $message;
     }

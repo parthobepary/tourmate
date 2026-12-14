@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\BroadcastToRoom;
 use App\Events\TripContentUpdated;
 use App\Models\TourChecklistItem;
 use App\Models\TourPlan;
@@ -125,11 +126,11 @@ class TripContentController extends Controller
     {
         $tour->loadMissing('checklistItems.doneBy:id,name,avatar');
 
-        broadcast(new TripContentUpdated(
+        (new BroadcastToRoom())->handle(new TripContentUpdated(
             $tour,
             'checklist',
             $tour->checklistItems->map(fn (TourChecklistItem $item): array => $item->toListArray())->all(),
-        ))->toOthers();
+        ));
     }
 
     /**
@@ -139,10 +140,10 @@ class TripContentController extends Controller
     {
         $tour->loadMissing('tasks.assignee:id,name,avatar');
 
-        broadcast(new TripContentUpdated(
+        (new BroadcastToRoom())->handle(new TripContentUpdated(
             $tour,
             'tasks',
             $tour->tasks->map(fn (TourTask $task): array => $task->toListArray())->all(),
-        ))->toOthers();
+        ));
     }
 }

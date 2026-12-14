@@ -74,6 +74,40 @@ class TripContentTest extends TestCase
         $this->assertNull($item->done_by);
     }
 
+    public function test_the_trip_page_says_which_items_are_ticked(): void
+    {
+        // The person who taps the tick is not sent the broadcast — it
+        // goes to the others in the room — so their own board has to
+        // follow the response to their own tap. The page therefore has
+        // to carry the ticked state in its props, and it has to carry
+        // it again once the item is ticked.
+        $owner = User::factory()->create();
+        $tour = $this->tour($owner);
+        $member = $this->traveller($tour);
+
+        $item = $tour->checklistItems()->create(['title' => 'Bring a tent', 'position' => 0]);
+
+        $this->actingAs($member)
+            ->get("/tours/{$tour->slug}")
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->component('TourPlans/Show')
+                ->where('checklist.0.is_done', false)
+            );
+
+        $this->actingAs($member)
+            ->patch("/tours/{$tour->slug}/checklist/{$item->id}")
+            ->assertRedirect();
+
+        $this->actingAs($member)
+            ->get("/tours/{$tour->slug}")
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->component('TourPlans/Show')
+                ->where('checklist.0.is_done', true)
+            );
+    }
+
     public function test_a_stranger_cannot_tick_a_checklist_item(): void
     {
         $owner = User::factory()->create();

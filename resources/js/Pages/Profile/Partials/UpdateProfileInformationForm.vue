@@ -87,6 +87,42 @@ function submit() {
 
 <template>
     <section>
+        <!-- The traveller's own identity, at the top of the form. Without
+             it the page is a bare list of inputs, and there is nothing to
+             say whose profile is being edited. -->
+        <div class="mb-6 flex items-center gap-4 rounded-card bg-surface-sunken p-4">
+            <UserAvatar
+                :url="shownAvatarUrl"
+                :initials="user.initials"
+                :name="user.name"
+                size="lg"
+            />
+
+            <div class="min-w-0 flex-1">
+                <p class="truncate font-semibold text-ink">
+                    {{ user.name }}
+                </p>
+
+                <p class="truncate text-sm text-ink-muted">
+                    {{ user.email }}
+                </p>
+
+                <p
+                    v-if="user.city"
+                    class="mt-0.5 truncate text-xs text-ink-faint"
+                >
+                    {{ user.city }}
+                </p>
+            </div>
+
+            <Link
+                :href="route('profile.show', user.id)"
+                class="inline-flex min-h-[2.5rem] shrink-0 items-center rounded-lg px-3 text-sm font-medium text-brand-700 hover:bg-brand-50 hover:text-brand-800"
+            >
+                View
+            </Link>
+        </div>
+
         <header>
             <h2 class="text-lg font-semibold text-ink">
                 Profile Information
@@ -270,13 +306,6 @@ function submit() {
                 <PrimaryButton :disabled="form.processing">
                     {{ form.processing ? 'Saving…' : 'Save' }}
                 </PrimaryButton>
-
-                <Link
-                    :href="route('profile.show', user.id)"
-                    class="inline-flex min-h-[2.5rem] items-center text-sm font-medium text-brand-700 hover:text-brand-800"
-                >
-                    View public profile
-                </Link>
 
                 <Transition
                     enter-active-class="transition ease-in-out"

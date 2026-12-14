@@ -51,6 +51,6 @@ const hasFilters = computed(() => hasActiveFilters(props.filters));
             />
         </div>
 
-        <PaginationLinks :trips="trips" />
+        <PaginationLinks :paginator="trips" />
     </div>
 </template>

@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
 use Inertia\Inertia;
 use Tests\TestCase;
 
@@ -86,6 +87,73 @@ class ErrorPageTest extends TestCase
     public function test_a_guest_is_sent_to_the_login_page_rather_than_an_error(): void
     {
         $this->get('/tours/create')->assertRedirect('/login');
+    }
+
+    public function test_a_wrong_method_shows_the_app_error_page(): void
+    {
+        $user = User::factory()->create();
+
+        // The poll route only answers to PATCH, so a GET is a 405.
+        $response = $this->actingAs($user)->get('/chat/99999/polls/1');
+
+        $response->assertStatus(405);
+        $response->assertSee('That is not something you can do here');
+    }
+
+    public function test_an_error_page_never_shows_a_raw_exception_name(): void
+    {
+        $user = User::factory()->create();
+
+        $response = $this->actingAs($user)->get('/chat/99999/polls/1');
+
+        // Laravel's own page shows the exception class and the route it
+        // failed on. Neither means anything to the reader.
+        $response->assertDontSee('MethodNotAllowedHttpException');
+        $response->assertDontSee('Symfony\Component');
+        $response->assertDontSee('supported methods');
+    }
+
+    public function test_an_error_json_response_carries_no_stack_trace(): void
+    {
+        $user = User::factory()->create();
+
+        $response = $this->actingAs($user)
+            ->getJson('/chat/99999/polls/1');
+
+        $response->assertStatus(405);
+        $response->assertJsonPath('status', 405);
+
+        // Laravel's JSON handler answers with the exception, the file and
+        // the whole trace.
+        $body = $response->getContent();
+
+        $this->assertStringNotContainsString('MethodNotAllowedHttpException', $body);
+        $this->assertStringNotContainsString('trace', $body);
+        $this->assertStringNotContainsString('vendor/laravel', $body);
+    }
+
+    public function test_a_rate_limited_request_keeps_its_own_response(): void
+    {
+        $user = User::factory()->create();
+
+        Http::fake([
+            'api.anthropic.com/*' => Http::response('ok'),
+        ]);
+
+        for ($i = 0; $i < 10; $i++) {
+            $this->actingAs($user)
+                ->postJson('/buses/live-check', ['from' => 'Dhaka'])
+                ->assertOk();
+        }
+
+        // The limiter builds its own 429, with its own body and its own
+        // Retry-After header. The error handler must let it through
+        // rather than replacing it with a generic 500.
+        $response = $this->actingAs($user)
+            ->postJson('/buses/live-check', ['from' => 'Dhaka']);
+
+        $response->assertStatus(429);
+        $response->assertJsonPath('error', 'You are searching too often. Try again later.');
     }
 
     public function test_a_failed_form_comes_back_with_its_mistakes_attached(): void
