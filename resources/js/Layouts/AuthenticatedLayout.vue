@@ -1,5 +1,5 @@
 <script setup>
-import { ref } from 'vue';
+import { provide, ref, watch } from 'vue';
 import AppLogo from '@/Components/AppLogo.vue';
 import BottomTabBar from '@/Components/BottomTabBar.vue';
 import Dropdown from '@/Components/Dropdown.vue';
@@ -11,6 +11,19 @@ import ResponsiveNavLink from '@/Components/ResponsiveNavLink.vue';
 import { Link } from '@inertiajs/vue3';
 
 const showingNavigationDropdown = ref(false);
+
+// The width of the page heading.
+//
+// The heading has to sit on the same column as the content below it, or
+// the title floats off to one side of a wide bar while the cards it
+// belongs to are narrow and centred. The page says how wide its body
+// is and the heading follows it.
+const headerWidth = ref('max-w-7xl');
+
+// The heading component reports the width of the page's body, so the
+// page declares it once — on its own content — and the bar above it
+// lines up.
+provide('header-width', headerWidth);
 
 // Pages like the chat room manage their own scrolling and want the full
 // height of the window, with the navigation pinned at the top.
@@ -25,19 +38,80 @@ const props = defineProps({
         type: Boolean,
         default: true,
     },
+    // The width of the heading, for the pages that draw their own
+    // heading instead of using the shared one.
+    headerWidth: {
+        type: String,
+        default: null,
+    },
 });
+
+// The prop wins over the width the heading reported, because the page
+// said so directly.
+watch(
+    () => props.headerWidth,
+    (width) => {
+        if (width) {
+            headerWidth.value = width;
+        }
+    },
+    { immediate: true },
+);
 </script>
 
 <template>
     <div
         class="bg-surface-page"
-        :class="fullHeight ? 'flex h-dvh flex-col overflow-hidden' : 'min-h-screen'"
+        :class="fullHeight ? 'flex h-dvh flex-col overflow-hidden' : 'flex h-dvh flex-col overflow-hidden'"
     >
             <nav
-                class="shrink-0 border-b border-line bg-surface-card"
+                class="shrink-0 bg-surface-card"
             >
+                <!-- The mobile bar. On a phone the top of the page is one
+                     thin strip — the logo on one side, the bell and the
+                     menu on the other — the way a phone's own apps do it.
+                     The big navigation below is for the wider screens. -->
+                <div
+                    class="flex h-14 items-center justify-between px-4 sm:hidden"
+                >
+                    <Link :href="route('dashboard')">
+                        <AppLogo mark-only />
+                    </Link>
+
+                    <div class="flex items-center gap-1">
+                        <NotificationBell />
+
+                        <button
+                            type="button"
+                            class="inline-flex min-h-[2.5rem] min-w-[2.5rem] items-center justify-center rounded-lg p-2 text-ink-muted transition-colors hover:bg-surface-sunken hover:text-ink focus:bg-surface-sunken focus:text-ink focus:outline-none"
+                            aria-label="Open menu"
+                            :aria-expanded="showingNavigationDropdown"
+                            @click="
+                                showingNavigationDropdown =
+                                    !showingNavigationDropdown
+                            "
+                        >
+                            <svg
+                                class="size-6"
+                                stroke="currentColor"
+                                fill="none"
+                                viewBox="0 0 24 24"
+                            >
+                                <path
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                                    stroke-width="1.75"
+                                    d="M4 6h16M4 12h16M4 18h16"
+                                />
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+
                 <!-- Primary Navigation Menu -->
-                <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+                <div
+                    class="mx-auto hidden max-w-7xl px-4 sm:px-6 sm:block lg:px-8"
+                >
                     <div class="flex h-16 justify-between">
                         <div class="flex">
                             <!-- Logo -->
@@ -164,46 +238,6 @@ const props = defineProps({
                             </div>
                         </div>
 
-                        <!-- Hamburger -->
-                        <div class="-me-2 flex items-center sm:hidden">
-                            <button
-                                @click="
-                                    showingNavigationDropdown =
-                                        !showingNavigationDropdown
-                                "
-                                class="inline-flex min-h-[2.5rem] min-w-[2.5rem] items-center justify-center rounded-lg p-2 text-ink-muted transition-colors hover:bg-surface-sunken hover:text-ink focus:bg-surface-sunken focus:text-ink focus:outline-none"
-                            >
-                                <svg
-                                    class="h-6 w-6"
-                                    stroke="currentColor"
-                                    fill="none"
-                                    viewBox="0 0 24 24"
-                                >
-                                    <path
-                                        :class="{
-                                            hidden: showingNavigationDropdown,
-                                            'inline-flex':
-                                                !showingNavigationDropdown,
-                                        }"
-                                        stroke-linecap="round"
-                                        stroke-linejoin="round"
-                                        stroke-width="2"
-                                        d="M4 6h16M4 12h16M4 18h16"
-                                    />
-                                    <path
-                                        :class="{
-                                            hidden: !showingNavigationDropdown,
-                                            'inline-flex':
-                                                showingNavigationDropdown,
-                                        }"
-                                        stroke-linecap="round"
-                                        stroke-linejoin="round"
-                                        stroke-width="2"
-                                        d="M6 18L18 6M6 6l12 12"
-                                    />
-                                </svg>
-                            </button>
-                        </div>
                     </div>
                 </div>
 
@@ -334,13 +368,16 @@ const props = defineProps({
             </nav>
 
             <!-- Page Heading -->
+            <!-- On a phone the title is left out. The thin bar at the top
+                 already says where you are, and the space is better given
+                 to the page's own content. -->
             <header
-                class="shrink-0 border-b border-line bg-surface-card"
+                class="hidden shrink-0 bg-surface-card sm:block"
                 v-if="$slots.header"
             >
                 <div
-                    class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8"
-                    :class="fullHeight ? 'py-3 sm:py-6' : 'py-6'"
+                    class="mx-auto px-4 sm:px-6 lg:px-8"
+                    :class="[headerWidth, fullHeight ? 'py-3 sm:py-6' : 'py-6']"
                 >
                     <slot name="header" />
                 </div>
@@ -352,7 +389,7 @@ const props = defineProps({
                  is visible on every page that has one. -->
             <div
                 v-if="! fullHeight"
-                class="shrink-0 border-b border-line bg-surface-card"
+                class="shrink-0 bg-surface-card"
             >
                 <div
                     class="mx-auto max-w-7xl px-4 py-3 sm:px-6 lg:px-8"
@@ -362,8 +399,11 @@ const props = defineProps({
             </div>
 
             <!-- Page Content -->
+            <!-- The content scrolls inside itself rather than pushing the
+                 page taller, so the bar at the bottom stays where it is
+                 while the page moves under it. -->
             <main
-                class="min-h-0 flex-1"
+                class="min-h-0 flex-1 overflow-y-auto"
                 :class="fullHeight ? 'flex flex-col overflow-hidden' : ''"
             >
                 <slot />

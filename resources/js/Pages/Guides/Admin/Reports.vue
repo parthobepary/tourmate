@@ -71,6 +71,7 @@ function resolve(report, status) {
             <PageHeader
                 title="Guide reports"
                 description="Reports about a guide's listing, and disputes about a job that went wrong."
+                width="max-w-4xl"
             />
         </template>
 

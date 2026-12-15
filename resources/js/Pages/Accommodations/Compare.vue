@@ -47,6 +47,7 @@ function remove(shortlistId) {
             <PageHeader
                 title="Compare places to stay"
                 :description="`The shortlist for ${tour.title}. A shortlist is not a booking — nothing here reserves a room.`"
+                width="max-w-6xl"
             />
         </template>
 

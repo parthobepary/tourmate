@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\BroadcastToRoom;
 use App\Actions\Notify;
 use App\Actions\RecordNotification;
 use App\Events\UserFollowed;
@@ -32,7 +33,7 @@ class SocialController extends Controller
         ]);
 
         if ($follow->wasRecentlyCreated) {
-            broadcast(new UserFollowed($follow))->toOthers();
+            (new BroadcastToRoom())->handle(new UserFollowed($follow));
 
             // And it is written down, so it survives a refresh.
             (new Notify(app(RecordNotification::class)))->userFollowed($follow);

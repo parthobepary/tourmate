@@ -58,7 +58,10 @@ function comment(parentId = '') {
 
     <AuthenticatedLayout v-if="isLoggedIn">
         <template #header>
-            <PageHeader title="Post" />
+            <PageHeader
+                title="Post"
+                width="max-w-2xl"
+            />
         </template>
 
         <div class="page-body">

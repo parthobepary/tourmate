@@ -68,6 +68,7 @@ function addToTrip() {
             <PageHeader
                 :title="listing.name"
                 :description="`${listing.type_label}${listing.locality ? ' · ' + listing.locality : ''}`"
+                width="max-w-4xl"
             />
         </template>
 

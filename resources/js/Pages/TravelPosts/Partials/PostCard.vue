@@ -136,38 +136,43 @@ function toggleLike() {
     liked.value = ! wasLiked;
     likesCount.value = Math.max(0, wasCount + (liked.value ? 1 : -1));
 
-    router[liked.value ? 'post' : 'delete'](
-        liked.value
-            ? route('posts.like', props.post.id)
-            : route('posts.unlike', props.post.id),
-        {},
-        {
-            preserveScroll: true,
-            preserveState: true,
-            onSuccess: () => {
-                // The server is the source of truth. It answers with
-                // the count it wrote and the list of liked posts.
-                const server = page.props.liked_post_ids ?? [];
+    const options = {
+        preserveScroll: true,
+        preserveState: true,
+        onSuccess: () => {
+            // The server is the source of truth. It answers with
+            // the count it wrote and the list of liked posts.
+            const server = page.props.liked_post_ids ?? [];
 
-                liked.value = server.includes(props.post.id);
+            liked.value = server.includes(props.post.id);
 
-                const fresh = freshPost();
+            const fresh = freshPost();
 
-                if (fresh && typeof fresh.likes_count === 'number') {
-                    likesCount.value = fresh.likes_count;
-                }
-            },
-            onError: () => {
-                // The request failed, so the optimistic change is
-                // undone rather than left on screen.
-                liked.value = wasLiked;
-                likesCount.value = wasCount;
-            },
-            onFinish: () => {
-                busy.value = false;
-            },
+            if (fresh && typeof fresh.likes_count === 'number') {
+                likesCount.value = fresh.likes_count;
+            }
         },
-    );
+        onError: () => {
+            // The request failed, so the optimistic change is
+            // undone rather than left on screen.
+            liked.value = wasLiked;
+            likesCount.value = wasCount;
+        },
+        onFinish: () => {
+            busy.value = false;
+        },
+    };
+
+    // The two verbs are called separately on purpose. `router.post`
+    // takes the options as its third argument, but `router.delete`
+    // takes them as its second — so calling them through one name
+    // would drop the options on the delete, and `onFinish` would never
+    // run. The button would then stay disabled for good.
+    if (liked.value) {
+        router.post(route('posts.like', props.post.id), {}, options);
+    } else {
+        router.delete(route('posts.unlike', props.post.id), options);
+    }
 }
 
 /**
@@ -184,7 +189,7 @@ function blockAuthor() {
 
 <template>
     <article
-        class="overflow-hidden rounded-card border border-line bg-surface-card shadow-card"
+        class="overflow-hidden rounded-none border-x-0 border-t border-b border-line bg-surface-card shadow-card sm:rounded-card sm:border sm:shadow-card"
     >
         <!-- The author, and the trip the post is about. -->
         <header class="flex items-start gap-3 p-4">

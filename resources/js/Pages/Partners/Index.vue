@@ -51,6 +51,7 @@ const { query, hasFilters, apply, set, setNow, reset } = usePartnerFilters(
             <PageHeader
                 title="Find a travel partner"
                 description="Travellers who have said how they like to travel, and are open to joining one."
+                width="max-w-6xl"
             />
         </template>
 

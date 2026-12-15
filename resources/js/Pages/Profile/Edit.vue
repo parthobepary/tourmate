@@ -1,6 +1,7 @@
 <script setup>
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import Card from '@/Components/Card.vue';
+import PageHeader from '@/Components/PageHeader.vue';
 import DeleteUserForm from './Partials/DeleteUserForm.vue';
 import EmergencyContactsForm from './Partials/EmergencyContactsForm.vue';
 import UpdatePasswordForm from './Partials/UpdatePasswordForm.vue';
@@ -47,13 +48,11 @@ const user = usePage().props.auth.user;
 
     <AuthenticatedLayout>
         <template #header>
-            <div>
-                <h1 class="page-title">Profile</h1>
-
-                <p class="mt-1.5 text-sm text-ink-muted">
-                    Your details, your photo and your password.
-                </p>
-            </div>
+            <PageHeader
+                title="Profile"
+                description="Your details, your photo and your password."
+                width="max-w-3xl"
+            />
         </template>
 
         <div class="page-body">

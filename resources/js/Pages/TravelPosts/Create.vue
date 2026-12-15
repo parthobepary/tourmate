@@ -21,6 +21,7 @@ defineProps({
             <PageHeader
                 title="Write a post"
                 description="Share a story or a set of photographs from a trip you took."
+                width="max-w-2xl"
             />
         </template>
 

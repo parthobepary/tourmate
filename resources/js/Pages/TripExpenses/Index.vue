@@ -144,6 +144,7 @@ const exportUrl = computed(() =>
             <PageHeader
                 :title="`${tour.title} expenses`"
                 description="What the trip has spent, who paid, and what is left to settle."
+                width="max-w-6xl"
             >
                 <Link
                     :href="route('tours.show', tour.slug)"

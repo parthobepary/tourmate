@@ -47,6 +47,7 @@ function toggle(review) {
             <PageHeader
                 title="Guide reviews"
                 description="Every review here belongs to a request that was completed."
+                width="max-w-4xl"
             />
         </template>
 

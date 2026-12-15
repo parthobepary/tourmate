@@ -38,6 +38,7 @@ defineProps({
             <PageHeader
                 :title="guide.name"
                 description="Your listing, your services and the requests travellers have sent you."
+                width="max-w-3xl"
             >
                 <Link
                     :href="route('guides.show', guide.slug)"

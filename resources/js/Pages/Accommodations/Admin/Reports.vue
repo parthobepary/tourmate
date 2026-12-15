@@ -58,6 +58,7 @@ function resolve(report, status) {
             <PageHeader
                 title="Accommodation reports"
                 description="Places travellers have told us about. Act on the ones that need it."
+                width="max-w-4xl"
             />
         </template>
 

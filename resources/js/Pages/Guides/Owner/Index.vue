@@ -20,6 +20,7 @@ defineProps({
             <PageHeader
                 title="My guides"
                 description="The listings you manage, and the requests travellers have sent you."
+                width="max-w-4xl"
             />
         </template>
 

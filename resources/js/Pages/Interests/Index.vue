@@ -2,6 +2,7 @@
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import Card from '@/Components/Card.vue';
 import EmptyState from '@/Components/EmptyState.vue';
+import PageHeader from '@/Components/PageHeader.vue';
 import UserAvatar from '@/Components/UserAvatar.vue';
 import { interestStatusClasses, interestStatusLabels } from '@/Composables/interestStatus';
 import { Head, Link, router } from '@inertiajs/vue3';
@@ -60,26 +61,23 @@ function respond(interest, status) {
 
     <AuthenticatedLayout>
         <template #header>
-            <div class="flex flex-wrap items-center justify-between gap-4">
-                <div>
-                    <h1 class="page-title">
-                        Applicants
-                    </h1>
-
-                    <p class="mt-1.5 text-sm text-ink-muted">
-                        <Link
-                            :href="route('tours.show', tour.slug)"
-                            class="inline-flex min-h-[2rem] items-center font-medium text-brand-700 hover:text-brand-800"
-                        >
-                            {{ tour.title }}
-                        </Link>
-                    </p>
-                </div>
+            <PageHeader
+                title="Applicants"
+                width="max-w-4xl"
+            >
+                <template #description>
+                    <Link
+                        :href="route('tours.show', tour.slug)"
+                        class="inline-flex min-h-[2rem] items-center font-medium text-brand-700 hover:text-brand-800"
+                    >
+                        {{ tour.title }}
+                    </Link>
+                </template>
 
                 <Link :href="route('tours.show', tour.slug)" class="btn-secondary">
                     Back to trip
                 </Link>
-            </div>
+            </PageHeader>
         </template>
 
         <div class="page-body">

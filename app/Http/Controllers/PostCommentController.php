@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\BroadcastToRoom;
 use App\Actions\Notify;
 use App\Actions\RecordNotification;
 use App\Events\PostCommented;
@@ -68,7 +69,7 @@ class PostCommentController extends Controller
 
         $post->increment('comments_count');
 
-        broadcast(new PostCommented($comment))->toOthers();
+        (new BroadcastToRoom())->handle(new PostCommented($comment));
 
         // And it is written down, so it survives a refresh.
         (new Notify(app(RecordNotification::class)))->postCommented($comment);
@@ -149,12 +150,12 @@ class PostCommentController extends Controller
             ->get();
 
         foreach (Mentions::usersIn($body, $candidates) as $mentioned) {
-            broadcast(new UserMentioned(
+            (new BroadcastToRoom())->handle(new UserMentioned(
                 mentioned: $mentioned,
                 actor: $request->user(),
                 context: 'in a comment',
                 url: route('posts.show', $post->id),
-            ))->toOthers();
+            ));
 
             // And it is written down, so it survives a refresh.
             (new Notify(app(RecordNotification::class)))->userMentioned(

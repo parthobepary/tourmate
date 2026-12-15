@@ -467,8 +467,14 @@ function leave() {
 <template>
     <Head :title="conversation.name" />
 
-    <AuthenticatedLayout full-height>
+    <AuthenticatedLayout
+        full-height
+        header-width="max-w-4xl"
+    >
         <template #header>
+            <!-- The heading sits on the same column as the messages
+                 below it, so the room's name is over the conversation
+                 and not off to one side. -->
             <div class="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-4">
                 <div class="min-w-0">
                     <h2 class="truncate text-xl font-semibold leading-tight text-ink">

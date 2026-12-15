@@ -23,15 +23,13 @@ function remove(place) {
 
     removing.value = place.id;
 
-    router.delete(
-        route('places.saved.destroy', place.id),
-        {},
-        {
-            preserveScroll: true,
-            preserveState: true,
-            onFinish: () => { removing.value = null; },
-        },
-    );
+    // `router.delete` takes the options as its second argument, so
+    // they are passed here rather than after a second `{}`.
+    router.delete(route('places.saved.destroy', place.id), {
+        preserveScroll: true,
+        preserveState: true,
+        onFinish: () => { removing.value = null; },
+    });
 }
 </script>
 
@@ -43,6 +41,7 @@ function remove(place) {
             <PageHeader
                 title="My saved places"
                 description="Places you have kept for later. Only you can see this list."
+                width="max-w-3xl"
             >
                 <a
                     :href="route('places.index')"

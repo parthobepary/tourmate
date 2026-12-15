@@ -53,6 +53,7 @@ function search() {
             <PageHeader
                 title="Find a place"
                 description="Search for somewhere to visit. Places a provider confirmed carry their position; places somebody wrote do not."
+                width="max-w-3xl"
             />
         </template>
 

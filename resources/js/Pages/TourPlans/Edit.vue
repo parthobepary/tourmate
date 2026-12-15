@@ -59,6 +59,7 @@ defineProps({
             <PageHeader
                 title="Edit trip"
                 description="Changes are visible to anyone who has this trip open."
+                width="max-w-3xl"
             >
                 <Link
                     :href="route('tours.show', tour.slug)"

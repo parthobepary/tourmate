@@ -33,15 +33,33 @@ class SocialClientTest extends TestCase
      * Liking is a POST and un-liking is a DELETE. Sending a POST to
      * the DELETE route answers 409 and the button stays "Liked" — the
      * like looks permanent.
+     *
+     * The two verbs are called separately, because they do not take
+     * their arguments in the same place: a POST takes its options as a
+     * third argument and a DELETE takes them as a second, so a call
+     * written as one name would drop the options on the delete and
+     * leave `onFinish` — and with it the button — dead.
      */
     public function test_the_like_button_uses_the_verb_the_route_expects(): void
     {
         $source = $this->source('Pages/TravelPosts/Partials/PostCard.vue');
 
         $this->assertStringContainsString(
-            "router[liked.value ? 'post' : 'delete'](",
+            "router.post(route('posts.like', props.post.id)",
             $source,
-            'The like button sends one verb for both directions, so the like cannot be taken back.',
+            'The like does not go to the like route with a POST.',
+        );
+
+        $this->assertStringContainsString(
+            "router.delete(route('posts.unlike', props.post.id)",
+            $source,
+            'The unlike does not go to the unlike route with a DELETE, so the like cannot be taken back.',
+        );
+
+        $this->assertStringNotContainsString(
+            "router[liked.value ? 'post' : 'delete']",
+            $source,
+            'The like button sends one verb for both directions, so the unlike loses its options.',
         );
     }
 
@@ -53,15 +71,39 @@ class SocialClientTest extends TestCase
         $source = $this->source('Pages/Profile/Show.vue');
 
         $this->assertStringContainsString(
-            "router[props.profile.is_following ? 'delete' : 'post'](",
+            "router.post(route('users.follow', props.profile.id)",
             $source,
-            'The follow button sends one verb for both directions, so the follow cannot be undone.',
+            'The follow does not go to the follow route with a POST.',
         );
 
         $this->assertStringContainsString(
-            "router[props.profile.is_blocked ? 'delete' : 'post'](",
+            "router.delete(route('users.unfollow', props.profile.id)",
             $source,
-            'The block button sends one verb for both directions, so the block cannot be lifted.',
+            'The unfollow does not go to the unfollow route with a DELETE, so the follow cannot be undone.',
+        );
+
+        $this->assertStringContainsString(
+            "router.post(route('users.block', props.profile.id)",
+            $source,
+            'The block does not go to the block route with a POST.',
+        );
+
+        $this->assertStringContainsString(
+            "router.delete(route('users.unblock', props.profile.id)",
+            $source,
+            'The unblock does not go to the unblock route with a DELETE, so the block cannot be lifted.',
+        );
+
+        $this->assertStringNotContainsString(
+            "router[props.profile.is_following ? 'delete' : 'post']",
+            $source,
+            'The follow button sends one verb for both directions, so the unfollow loses its options.',
+        );
+
+        $this->assertStringNotContainsString(
+            "router[props.profile.is_blocked ? 'delete' : 'post']",
+            $source,
+            'The block button sends one verb for both directions, so the unblock loses its options.',
         );
     }
 

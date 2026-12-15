@@ -49,6 +49,7 @@ function save() {
             <PageHeader
                 :title="place.name"
                 :description="place.address || place.locality || null"
+                width="max-w-3xl"
             >
                 <a
                     :href="route('places.index')"

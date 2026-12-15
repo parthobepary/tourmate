@@ -99,6 +99,7 @@ function iconFor(condition) {
             <PageHeader
                 title="Weather"
                 description="The forecast for where you are going, with the source and the time it was checked."
+                width="max-w-3xl"
             />
         </template>
 

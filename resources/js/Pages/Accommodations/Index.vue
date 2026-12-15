@@ -100,6 +100,7 @@ function reset() {
             <PageHeader
                 title="Find a place to stay"
                 description="Hotels, resorts, homestays and hostels. Prices are shown only once a moderator has checked them."
+                width="max-w-5xl"
             />
         </template>
 

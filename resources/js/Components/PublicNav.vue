@@ -18,7 +18,7 @@ const isLoggedIn = computed(() => Boolean(page.props.auth?.user));
 
 <template>
     <div>
-        <nav class="border-b border-line bg-surface-card">
+        <nav class="bg-surface-card">
             <div
                 :class="wide ? 'max-w-6xl' : 'max-w-4xl'"
                 class="mx-auto flex h-16 items-center justify-between px-4 sm:px-6 lg:px-8"
@@ -116,7 +116,7 @@ const isLoggedIn = computed(() => Boolean(page.props.auth?.user));
 
         <!-- The message the server sends back after something happens.
              It belongs under the bar, above the page. -->
-        <div class="border-b border-line bg-surface-card">
+        <div class="bg-surface-card">
             <div
                 :class="wide ? 'max-w-6xl' : 'max-w-4xl'"
                 class="mx-auto px-4 py-3 sm:px-6 lg:px-8"

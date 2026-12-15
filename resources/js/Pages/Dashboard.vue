@@ -46,6 +46,7 @@ const pendingReceived = computed(() =>
             <PageHeader
                 title="Dashboard"
                 description="Your trips, your applications and the people waiting to join you."
+                width="max-w-6xl"
             />
         </template>
 

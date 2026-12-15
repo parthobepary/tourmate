@@ -79,6 +79,7 @@ function unapprove(guide) {
             <PageHeader
                 title="Guide listings"
                 description="Approve the listings. This approves what the guide says about themselves — not the person."
+                width="max-w-4xl"
             />
         </template>
 

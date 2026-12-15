@@ -84,6 +84,7 @@ function submitVerify(listing) {
             <PageHeader
                 title="Accommodation moderation"
                 description="Approve a listing, or take it off the site. Only you can say that a price has been checked — that is what makes the price worth trusting."
+                width="max-w-5xl"
             />
         </template>
 

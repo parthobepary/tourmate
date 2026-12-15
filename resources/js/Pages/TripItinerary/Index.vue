@@ -210,6 +210,7 @@ async function useDraft() {
             <PageHeader
                 :title="`${tour.title} itinerary`"
                 description="The day-by-day plan, the stops in each day, and what the group expects to spend."
+                width="max-w-6xl"
             >
                 <Link
                     :href="route('tours.show', tour.slug)"

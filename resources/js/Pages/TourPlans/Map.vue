@@ -50,6 +50,7 @@ function enrich() {
             <PageHeader
                 :title="`Map of ${tour.title}`"
                 description="Where the places on this trip are. A place without a confirmed position is not pinned."
+                width="max-w-5xl"
             >
                 <a
                     :href="route('tours.show', tour.slug)"

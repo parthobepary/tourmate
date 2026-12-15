@@ -45,6 +45,7 @@ defineProps({
             <PageHeader
                 title="Post a trip"
                 description="Tell travellers where you're going, when, and roughly what it'll cost. You approve who joins."
+                width="max-w-3xl"
             />
         </template>
 

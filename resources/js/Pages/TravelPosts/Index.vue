@@ -3,6 +3,7 @@ import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import PageHeader from '@/Components/PageHeader.vue';
 import PaginationLinks from '@/Components/PaginationLinks.vue';
 import PostCard from '@/Pages/TravelPosts/Partials/PostCard.vue';
+import UserAvatar from '@/Components/UserAvatar.vue';
 import PublicNav from '@/Components/PublicNav.vue';
 import { Head, Link, usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
@@ -31,6 +32,7 @@ const isLoggedIn = computed(() => Boolean(page.props.auth?.user));
             <PageHeader
                 title="Travel feed"
                 description="Stories and photographs from other travellers."
+                width="max-w-2xl"
             >
                 <Link
                     :href="route('posts.create')"
@@ -57,23 +59,50 @@ const isLoggedIn = computed(() => Boolean(page.props.auth?.user));
         </template>
 
         <div class="page-body">
-            <div class="mx-auto max-w-2xl space-y-6 page-gutter">
-                <PostCard
-                    v-for="post in posts.data"
-                    :key="post.id"
-                    :post="post"
-                    :is-liked="liked_post_ids.includes(post.id)"
-                />
+            <div
+                class="mx-auto max-w-2xl sm:space-y-6"
+            >
+                <!-- The composer. On a phone it sits at the top of the
+                     feed as a pill that says what is on your mind, the
+                     way Facebook puts it there. -->
+                <div
+                    class="flex items-center gap-3 border-b border-line bg-surface-card px-4 py-3 sm:mb-6 sm:rounded-card sm:border"
+                >
+                    <UserAvatar
+                        :url="$page.props.auth.user.avatar_url"
+                        :initials="$page.props.auth.user.initials"
+                        :name="$page.props.auth.user.name"
+                        size="sm"
+                    />
+
+                    <Link
+                        :href="route('posts.create')"
+                        class="flex-1 rounded-full bg-surface-sunken px-4 py-2.5 text-sm text-ink-muted transition-colors hover:bg-line"
+                    >
+                        What's on your mind?
+                    </Link>
+                </div>
+
+                <div class="space-y-0 sm:space-y-6">
+                    <PostCard
+                        v-for="post in posts.data"
+                        :key="post.id"
+                        :post="post"
+                        :is-liked="liked_post_ids.includes(post.id)"
+                    />
+                </div>
 
                 <p
                     v-if="posts.data.length === 0"
-                    class="rounded-card border border-line bg-surface-card p-8 text-center text-sm text-ink-muted"
+                    class="mx-4 mt-4 rounded-card border border-line bg-surface-card p-8 text-center text-sm text-ink-muted sm:mx-0"
                 >
                     Nothing here yet. Follow some travellers, or write the first
                     post.
                 </p>
 
-                <PaginationLinks :paginator="posts" noun="posts" />
+                <div class="px-4 sm:px-0">
+                    <PaginationLinks :paginator="posts" noun="posts" />
+                </div>
             </div>
         </div>
     </AuthenticatedLayout>

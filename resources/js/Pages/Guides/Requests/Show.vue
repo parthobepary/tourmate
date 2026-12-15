@@ -67,6 +67,7 @@ function submitReview() {
             <PageHeader
                 :title="bookingRequest.guide?.name ?? 'Your guide request'"
                 description="What you asked, what the guide said, and what happened."
+                width="max-w-3xl"
             />
         </template>
 

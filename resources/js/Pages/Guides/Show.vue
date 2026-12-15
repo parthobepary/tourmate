@@ -65,6 +65,7 @@ const hasOwner = computed(() => Boolean(props.guide.owner_id));
             <PageHeader
                 :title="guide.name"
                 :description="guide.bio || 'A local guide looking for travellers.'"
+                width="max-w-5xl"
             />
         </template>
 

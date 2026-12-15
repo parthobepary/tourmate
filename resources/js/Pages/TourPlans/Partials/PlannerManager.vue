@@ -95,9 +95,10 @@ function remove(person) {
 
     removing.value = person.id;
 
+    // `router.delete` takes the options as its second argument, so
+    // they are passed here rather than after a second `{}`.
     router.delete(
         route('tours.planners.destroy', [props.tour.slug, person.id]),
-        {},
         {
             preserveScroll: true,
             onFinish: () => {

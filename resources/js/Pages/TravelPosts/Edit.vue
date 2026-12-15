@@ -25,6 +25,7 @@ const props = defineProps({
             <PageHeader
                 title="Edit post"
                 description="Change what you wrote, the photographs, or who can read it."
+                width="max-w-2xl"
             />
         </template>
 

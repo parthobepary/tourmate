@@ -89,6 +89,7 @@ function resolve(report, status) {
             <PageHeader
                 title="Reports"
                 description="Content people have reported. Act on the ones that need it."
+                width="max-w-4xl"
             />
         </template>
 

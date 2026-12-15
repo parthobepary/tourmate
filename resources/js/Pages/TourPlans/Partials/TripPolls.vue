@@ -167,11 +167,11 @@ function decide(poll, option) {
 }
 
 function removePoll(poll) {
-    router.delete(
-        route('tours.polls.destroy', [props.tourSlug, poll.id]),
-        {},
-        { preserveScroll: true },
-    );
+    // `router.delete` takes the options as its second argument, so
+    // they are passed here rather than after a second `{}`.
+    router.delete(route('tours.polls.destroy', [props.tourSlug, poll.id]), {
+        preserveScroll: true,
+    });
 }
 
 function categoryLabel(category) {

@@ -24,6 +24,7 @@ defineProps({
             <PageHeader
                 title="My properties"
                 description="The hotels, resorts and homestays you look after. You can change your details and your listings — a moderator checks them before travellers see them."
+                width="max-w-4xl"
             />
         </template>
 

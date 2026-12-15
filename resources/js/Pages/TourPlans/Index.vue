@@ -40,6 +40,7 @@ const isLoggedIn = computed(() => Boolean(page.props.auth?.user));
             <PageHeader
                 title="Browse trips"
                 description="Trips people have planned and are taking applicants for."
+                width="max-w-6xl"
             >
                 <PostTripButton />
             </PageHeader>

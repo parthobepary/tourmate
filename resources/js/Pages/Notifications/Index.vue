@@ -3,6 +3,8 @@ import { Link, router, useForm } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 import PaginationLinks from '@/Components/PaginationLinks.vue';
 import EmptyState from '@/Components/EmptyState.vue';
+import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
+import PageHeader from '@/Components/PageHeader.vue';
 
 const props = defineProps({
     // The paginator from Laravel, passed straight through.
@@ -96,137 +98,136 @@ const filters = computed(() => {
 </script>
 
 <template>
-    <div class="page-gutter page-body">
-        <div class="mx-auto max-w-3xl">
-            <div class="mb-6 flex flex-wrap items-start justify-between gap-3">
-                <div>
-                    <h1 class="page-title">Notifications</h1>
-
-                    <p class="mt-1 text-sm text-ink-muted">
-                        <template v-if="unread > 0">
-                            {{ unread }} unread.
-                        </template>
-                        <template v-else>
-                            You are all caught up.
-                        </template>
-                    </p>
-                </div>
-
-                <div class="flex items-center gap-2">
-                    <Link
-                        :href="route('notifications.preferences')"
-                        class="btn-secondary"
-                    >
-                        Settings
-                    </Link>
-
-                    <button
-                        v-if="unread > 0"
-                        type="button"
-                        class="btn-ghost"
-                        :disabled="form.processing"
-                        @click="markAllRead"
-                    >
-                        Mark all read
-                    </button>
-                </div>
-            </div>
-
-            <div
-                v-if="filters.length > 2"
-                class="chip-row mb-4 rounded-lg border border-line bg-surface-card"
-            >
-                <button
-                    v-for="filter in filters"
-                    :key="filter.key"
-                    type="button"
-                    class="chip"
-                    :class="category === filter.key ? 'chip-active' : ''"
-                    @click="category = filter.key"
-                >
-                    {{ filter.label }}
-                    <span class="text-xs text-ink-faint">{{ filter.count }}</span>
-                </button>
-            </div>
-
-            <EmptyState
-                v-if="visible.length === 0"
-                title="Nothing here yet"
-                description="When somebody applies to your trip, sends you a message or likes one of your posts, it will show up here."
-            >
-                <template #icon>
-                    <svg
-                        class="h-5 w-5"
-                        stroke="currentColor"
-                        fill="none"
-                        viewBox="0 0 24 24"
-                    >
-                        <path
-                            stroke-linecap="round"
-                            stroke-linejoin="round"
-                            stroke-width="2"
-                            d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"
-                        />
-                    </svg>
+    <AuthenticatedLayout>
+        <template #header>
+            <PageHeader title="Notifications" width="max-w-3xl">
+                <template #description>
+                    <template v-if="unread > 0">
+                        {{ unread }} unread.
+                    </template>
+                    <template v-else>
+                        You are all caught up.
+                    </template>
                 </template>
-            </EmptyState>
 
-            <ul
-                v-else
-                class="divide-y divide-line overflow-hidden rounded-card border border-line bg-surface-card"
-            >
-                <li
-                    v-for="notification in visible"
-                    :key="notification.id"
-                    class="flex items-start gap-3 p-4 transition-colors"
-                    :class="notification.is_read ? '' : 'bg-brand-50/40'"
+                <Link
+                    :href="route('notifications.preferences')"
+                    class="btn-secondary"
                 >
-                    <span
-                        v-if="! notification.is_read"
-                        class="mt-2 h-2 w-2 shrink-0 rounded-full bg-brand-600"
-                        aria-label="Unread"
-                    />
-                    <span
-                        v-else
-                        class="mt-2 h-2 w-2 shrink-0 rounded-full bg-transparent"
-                    />
+                    Settings
+                </Link>
 
+                <button
+                    v-if="unread > 0"
+                    type="button"
+                    class="btn-ghost"
+                    :disabled="form.processing"
+                    @click="markAllRead"
+                >
+                    Mark all read
+                </button>
+            </PageHeader>
+        </template>
+
+        <div class="page-gutter page-body">
+            <div class="mx-auto max-w-3xl">
+
+                <div
+                    v-if="filters.length > 2"
+                    class="chip-row mb-4 rounded-lg border border-line bg-surface-card"
+                >
                     <button
+                        v-for="filter in filters"
+                        :key="filter.key"
                         type="button"
-                        class="min-w-0 flex-1 text-left"
-                        @click="goTo(notification)"
+                        class="chip"
+                        :class="category === filter.key ? 'chip-active' : ''"
+                        @click="category = filter.key"
                     >
-                        <p class="text-sm font-semibold text-ink">
-                            {{ notification.title }}
-                        </p>
-
-                        <p class="mt-0.5 text-sm text-ink-muted">
-                            {{ notification.body }}
-                        </p>
-
-                        <p class="mt-1 text-xs text-ink-faint">
-                            {{ notification.category_label }}
-                            <span aria-hidden="true">·</span>
-                            {{ notification.created_at }}
-                        </p>
+                        {{ filter.label }}
+                        <span class="text-xs text-ink-faint">{{ filter.count }}</span>
                     </button>
+                </div>
 
-                    <button
-                        v-if="! notification.is_read"
-                        type="button"
-                        class="shrink-0 text-xs font-medium text-brand-700 hover:text-brand-800"
-                        :disabled="form.processing"
-                        @click="markRead(notification)"
+                <EmptyState
+                    v-if="visible.length === 0"
+                    title="Nothing here yet"
+                    description="When somebody applies to your trip, sends you a message or likes one of your posts, it will show up here."
+                >
+                    <template #icon>
+                        <svg
+                            class="h-5 w-5"
+                            stroke="currentColor"
+                            fill="none"
+                            viewBox="0 0 24 24"
+                        >
+                            <path
+                                stroke-linecap="round"
+                                stroke-linejoin="round"
+                                stroke-width="2"
+                                d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"
+                            />
+                        </svg>
+                    </template>
+                </EmptyState>
+
+                <ul
+                    v-else
+                    class="divide-y divide-line overflow-hidden rounded-card border border-line bg-surface-card"
+                >
+                    <li
+                        v-for="notification in visible"
+                        :key="notification.id"
+                        class="flex items-start gap-3 p-4 transition-colors"
+                        :class="notification.is_read ? '' : 'bg-brand-50/40'"
                     >
-                        Mark read
-                    </button>
-                </li>
-            </ul>
+                        <span
+                            v-if="! notification.is_read"
+                            class="mt-2 h-2 w-2 shrink-0 rounded-full bg-brand-600"
+                            aria-label="Unread"
+                        />
+                        <span
+                            v-else
+                            class="mt-2 h-2 w-2 shrink-0 rounded-full bg-transparent"
+                        />
 
-            <PaginationLinks
-                :paginator="notifications"
-                noun="notifications"
-            />
+                        <button
+                            type="button"
+                            class="min-w-0 flex-1 text-left"
+                            @click="goTo(notification)"
+                        >
+                            <p class="text-sm font-semibold text-ink">
+                                {{ notification.title }}
+                            </p>
+
+                            <p class="mt-0.5 text-sm text-ink-muted">
+                                {{ notification.body }}
+                            </p>
+
+                            <p class="mt-1 text-xs text-ink-faint">
+                                {{ notification.category_label }}
+                                <span aria-hidden="true">·</span>
+                                {{ notification.created_at }}
+                            </p>
+                        </button>
+
+                        <button
+                            v-if="! notification.is_read"
+                            type="button"
+                            class="shrink-0 text-xs font-medium text-brand-700 hover:text-brand-800"
+                            :disabled="form.processing"
+                            @click="markRead(notification)"
+                        >
+                            Mark read
+                        </button>
+                    </li>
+                </ul>
+
+                <PaginationLinks
+                    :paginator="notifications"
+                    noun="notifications"
+                />
+            </div>
         </div>
-    </div>
+    </AuthenticatedLayout>
 </template>

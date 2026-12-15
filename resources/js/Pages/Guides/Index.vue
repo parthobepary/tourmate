@@ -93,6 +93,7 @@ function reset() {
             <PageHeader
                 title="Find a local guide"
                 description="Guides whose listing has been approved by a moderator. Ask one to show you around."
+                width="max-w-6xl"
             />
         </template>
 

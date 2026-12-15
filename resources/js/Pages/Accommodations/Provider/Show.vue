@@ -139,6 +139,7 @@ function saveListing(listing) {
             <PageHeader
                 :title="provider.name"
                 description="Your property and its listings. A moderator checks every listing and every price before a traveller sees it."
+                width="max-w-4xl"
             />
         </template>
 

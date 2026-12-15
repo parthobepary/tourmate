@@ -76,28 +76,33 @@ function formatAmount(value) {
  *
  * The two directions are separate routes, and the second one is a
  * DELETE — so the verb is chosen, not always a POST.
+ *
+ * The verbs are called separately on purpose. `router.post` takes the
+ * options as its third argument, but `router.delete` takes them as its
+ * second — so calling them through one name would drop the options on
+ * the delete.
  */
 function toggleFollow() {
-    router[props.profile.is_following ? 'delete' : 'post'](
-        props.profile.is_following
-            ? route('users.unfollow', props.profile.id)
-            : route('users.follow', props.profile.id),
-        {},
-        { preserveScroll: true },
-    );
+    const options = { preserveScroll: true };
+
+    if (props.profile.is_following) {
+        router.delete(route('users.unfollow', props.profile.id), options);
+    } else {
+        router.post(route('users.follow', props.profile.id), {}, options);
+    }
 }
 
 /**
  * Block or unblock the person.
  */
 function toggleBlock() {
-    router[props.profile.is_blocked ? 'delete' : 'post'](
-        props.profile.is_blocked
-            ? route('users.unblock', props.profile.id)
-            : route('users.block', props.profile.id),
-        {},
-        { preserveScroll: true },
-    );
+    const options = { preserveScroll: true };
+
+    if (props.profile.is_blocked) {
+        router.delete(route('users.unblock', props.profile.id), options);
+    } else {
+        router.post(route('users.block', props.profile.id), {}, options);
+    }
 }
 </script>
 

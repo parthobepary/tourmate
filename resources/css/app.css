@@ -137,7 +137,7 @@
 
     /* The row of icons at the bottom of a phone. */
     .bottom-bar {
-        @apply shrink-0 border-t border-line bg-surface-card md:hidden;
+        @apply shrink-0 bg-surface-card md:hidden;
     }
 
     /* A photo in a grid that crops to a square without distortion. */

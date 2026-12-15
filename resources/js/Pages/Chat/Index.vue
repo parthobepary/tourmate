@@ -127,6 +127,7 @@ function roomPreview(conversation) {
                 :description="unreadTotal > 0
                     ? `${unreadTotal} unread ${unreadTotal === 1 ? 'message' : 'messages'} across your conversations.`
                     : 'Every conversation you are part of — trip groups and direct messages.'"
+                width="max-w-6xl"
             >
                 <!-- The quick jump to a trip. -->
                 <Link

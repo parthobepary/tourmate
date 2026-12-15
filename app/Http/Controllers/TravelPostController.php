@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\BroadcastToRoom;
 use App\Actions\Notify;
 use App\Actions\RecordNotification;
 use App\Actions\StorePostPhoto;
@@ -219,7 +220,7 @@ class TravelPostController extends Controller
         if ($like->wasRecentlyCreated) {
             $post->increment('likes_count');
 
-            broadcast(new PostLiked($like))->toOthers();
+            (new BroadcastToRoom())->handle(new PostLiked($like));
 
             // And it is written down, so it survives a refresh.
             (new Notify(app(RecordNotification::class)))->postLiked($post, $request->user());
@@ -377,12 +378,12 @@ class TravelPostController extends Controller
             ->get();
 
         foreach (Mentions::usersIn($body, $candidates) as $mentioned) {
-            broadcast(new UserMentioned(
+            (new BroadcastToRoom())->handle(new UserMentioned(
                 mentioned: $mentioned,
                 actor: $request->user(),
                 context: 'in a post',
                 url: route('posts.show', $post->id),
-            ))->toOthers();
+            ));
 
             // And it is written down, so it survives a refresh.
             (new Notify(app(RecordNotification::class)))->userMentioned(

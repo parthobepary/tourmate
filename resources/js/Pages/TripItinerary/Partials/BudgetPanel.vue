@@ -107,11 +107,14 @@ function save() {
 }
 
 function remove(row) {
-    router.delete(
-        route('tours.itinerary.budget.destroy', props.budgetSlug),
-        { category: row.category },
-        { preserveScroll: true, preserveState: true },
-    );
+    // A DELETE has no data argument of its own — the body travels in
+    // the options, under `data`. The server needs the category to know
+    // which estimate to take away.
+    router.delete(route('tours.itinerary.budget.destroy', props.budgetSlug), {
+        data: { category: row.category },
+        preserveScroll: true,
+        preserveState: true,
+    });
 }
 </script>
 
