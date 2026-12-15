@@ -1,5 +1,7 @@
 <script setup>
-defineProps({
+import AppIcon from '@/Components/AppIcon.vue';
+import { computed, ref } from 'vue';
+const props = defineProps({
     filters: {
         type: Object,
         required: true,
@@ -33,26 +35,58 @@ defineProps({
 });
 
 const emit = defineEmits(['apply', 'set', 'set-now', 'reset']);
+
+const open = ref(false);
+
+// How many filters are set, so a closed panel still says it is at work.
+const activeCount = computed(() => Object.entries(props.filters).filter(
+    ([key, value]) => ! ['q', 'status', 'only_open'].includes(key)
+        && value !== null && value !== '' && value !== undefined && value !== false,
+).length);
 </script>
 
 <template>
     <form
-        class="rounded-card border border-line bg-surface-card p-5 shadow-card"
+        class="rounded-card bg-surface-card p-3 shadow-card"
         @submit.prevent="emit('apply')"
     >
-        <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            <div>
-                <label for="partner-q" class="label">Search</label>
+        <!-- The search is always there; the rest opens when it is asked
+             for, so the results are not pushed off the screen. -->
+        <div class="flex items-center gap-2">
+            <div class="relative min-w-0 flex-1">
+                <AppIcon
+                    name="search"
+                    class="pointer-events-none absolute left-3.5 top-1/2 !size-4 -translate-y-1/2 text-ink-muted"
+                />
 
                 <input
                     id="partner-q"
                     v-model="query.q"
                     type="search"
                     placeholder="Name or city"
-                    class="input mt-1.5"
+                    class="h-10 w-full rounded-full border-0 bg-surface-sunken pl-10 pr-4 text-[15px] text-ink placeholder:text-ink-muted focus:outline-none focus:ring-2 focus:ring-brand-500"
+                    aria-label="Search"
                     @input="emit('set', 'q', query.q)"
                 >
             </div>
+
+            <button
+                type="button"
+                class="btn shrink-0"
+                :class="open || activeCount > 0 ? 'bg-brand-50 text-brand-700' : 'bg-line text-ink hover:bg-line-strong'"
+                :aria-expanded="open"
+                @click="open = ! open"
+            >
+                <AppIcon name="settings" class="!size-5" />
+                Filters
+                <span v-if="activeCount > 0">({{ activeCount }})</span>
+            </button>
+        </div>
+
+        <div
+            v-show="open"
+            class="mt-4 grid gap-4 border-t border-line pt-4 sm:grid-cols-2 lg:grid-cols-3"
+        >
 
             <div>
                 <label for="partner-style" class="label">Travel style</label>
@@ -174,6 +208,7 @@ const emit = defineEmits(['apply', 'set', 'set-now', 'reset']);
         </div>
 
         <div
+            v-show="open"
             class="mt-5 flex items-center justify-between gap-3 border-t border-line pt-4"
         >
             <button

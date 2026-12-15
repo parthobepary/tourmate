@@ -31,8 +31,8 @@ defineProps({
         default: () => [],
     },
     tripTypes: {
-        type: Array,
-        default: () => [],
+        type: Object,
+        default: () => ({}),
     },
 });
 </script>

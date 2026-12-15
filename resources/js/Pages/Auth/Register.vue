@@ -10,6 +10,7 @@ import { computed } from 'vue';
 const form = useForm({
     name: '',
     email: '',
+    phone: '',
     password: '',
     password_confirmation: '',
 });
@@ -81,6 +82,26 @@ const submit = () => {
                 />
 
                 <InputError class="mt-2" :message="form.errors.email" />
+            </div>
+
+            <div>
+                <InputLabel for="phone" value="Mobile number" />
+
+                <TextInput
+                    id="phone"
+                    type="tel"
+                    inputmode="tel"
+                    class="mt-1.5 block w-full"
+                    v-model="form.phone"
+                    placeholder="01XXXXXXXXX"
+                    maxlength="32"
+                    required
+                    autocomplete="tel"
+                />
+
+                <p class="hint">Never shown on your profile.</p>
+
+                <InputError class="mt-2" :message="form.errors.phone" />
             </div>
 
             <div>

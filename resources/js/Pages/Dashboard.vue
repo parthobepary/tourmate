@@ -51,13 +51,13 @@ const pendingReceived = computed(() =>
         </template>
 
         <div class="page-body">
-            <div class="mx-auto max-w-6xl space-y-8 page-gutter">
+            <div class="mx-auto max-w-6xl space-y-6 page-gutter">
                 <!-- The three numbers that matter, up top. The one that
                      needs the traveller's attention is the coloured one,
                      so the eye lands on it first. -->
-                <div class="grid gap-4 sm:grid-cols-3">
-                    <div class="card px-5 py-4">
-                        <p class="text-xs font-medium uppercase tracking-wide text-ink-faint">
+                <div class="grid grid-cols-3 gap-2 sm:gap-4">
+                    <div class="card px-3 py-3 sm:px-5 sm:py-4">
+                        <p class="text-[13px] font-medium leading-tight text-ink-muted">
                             Trips posted
                         </p>
                         <p class="mt-1 text-2xl font-bold text-ink">
@@ -66,10 +66,10 @@ const pendingReceived = computed(() =>
                     </div>
 
                     <div
-                        class="card px-5 py-4"
+                        class="card px-3 py-3 sm:px-5 sm:py-4"
                         :class="pendingReceived.length > 0 ? 'border-brand-100 bg-brand-50' : ''"
                     >
-                        <p class="text-xs font-medium uppercase tracking-wide text-ink-faint">
+                        <p class="text-[13px] font-medium leading-tight text-ink-muted">
                             Waiting on you
                         </p>
                         <p
@@ -80,8 +80,8 @@ const pendingReceived = computed(() =>
                         </p>
                     </div>
 
-                    <div class="card px-5 py-4">
-                        <p class="text-xs font-medium uppercase tracking-wide text-ink-faint">
+                    <div class="card px-3 py-3 sm:px-5 sm:py-4">
+                        <p class="text-[13px] font-medium leading-tight text-ink-muted">
                             Applications sent
                         </p>
                         <p class="mt-1 text-2xl font-bold text-ink">

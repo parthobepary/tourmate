@@ -251,13 +251,13 @@ class TravelPost extends Model
 
                 // A blocked person's posts do not appear, and the
                 // blocked person does not see the posts either.
-                $public->whereNotIn('user_id', $user->blockedIds());
-                $public->whereNotIn('user_id', $user->blockerIds());
+                $public->whereNotIn('user_id', $user->blockedIdsQuery());
+                $public->whereNotIn('user_id', $user->blockerIdsQuery());
             });
 
             $inner->orWhere(function (Builder $followers) use ($user): void {
                 $followers->where('visibility', self::VISIBILITY_FOLLOWERS)
-                    ->whereIn('user_id', $user->followingIds());
+                    ->whereIn('user_id', $user->followingIdsQuery());
             });
 
             $inner->orWhere(function (Builder $members) use ($user): void {

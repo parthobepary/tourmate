@@ -42,11 +42,13 @@ const submit = () => {
 
         <form class="space-y-5" @submit.prevent="submit">
             <div>
-                <InputLabel for="email" value="Email" />
+                <InputLabel for="email" value="Email or mobile number" />
 
                 <TextInput
                     id="email"
-                    type="email"
+                    type="text"
+                    inputmode="email"
+                    autocapitalize="none"
                     class="mt-1.5 block w-full"
                     v-model="form.email"
                     required

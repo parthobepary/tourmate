@@ -59,8 +59,8 @@ const props = defineProps({
         default: () => [],
     },
     tripTypes: {
-        type: Array,
-        default: () => [],
+        type: Object,
+        default: () => ({}),
     },
     // Where the form posts to.
     submitUrl: {
@@ -177,6 +177,8 @@ const form = useForm({
     // its defaults, and a lone File does not survive a clone — a File
     // inside an array does.
     photos: [],
+    // The saved photos that were taken off.
+    remove_photos: [],
 
     // Every repeater field is declared here, because useForm only sends the
     // keys it was created with.
@@ -735,13 +737,10 @@ function submit() {
                 <InputError class="mt-2" :message="form.errors?.status" />
             </div>
 
-            <!-- The action bar sticks to the bottom of the screen on a
-                 phone, so "Post trip" is always within reach however long
-                 the form is. On a desktop it is an ordinary row at the
-                 end of the card. -->
+            <!-- An ordinary row at the end of the card. It does not stick:
+                 on a phone it would stack on top of the floating tabs. -->
             <div
-                class="sticky bottom-0 z-bar -mx-4 border-t border-line bg-surface-card/95 px-4 pt-4 backdrop-blur sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:px-0 sm:pt-6 sm:backdrop-blur-none"
-                :class="isEditing ? '' : 'pb-[calc(1rem+env(safe-area-inset-bottom,0px))]'"
+                class="-mx-4 border-t border-line px-4 pt-4 sm:mx-0 sm:border-0 sm:px-0 sm:pt-6"
             >
                 <div class="flex items-center gap-4">
                     <button

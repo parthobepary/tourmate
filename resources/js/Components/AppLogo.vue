@@ -12,12 +12,12 @@ defineProps({
 
 <template>
     <span class="inline-flex items-center gap-2.5">
-        <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-700">
-            <ApplicationLogo class="h-6 w-6" />
+        <span class="flex size-10 shrink-0 items-center justify-center rounded-full bg-brand-600 text-white">
+            <ApplicationLogo class="size-7" />
         </span>
 
-        <span v-if="! markOnly" class="text-lg font-extrabold tracking-tight text-ink">
-            Tour<span class="text-brand-700">Mate</span>
+        <span v-if="! markOnly" class="text-2xl font-extrabold tracking-tight text-brand-600">
+            TourMate
         </span>
     </span>
 </template>

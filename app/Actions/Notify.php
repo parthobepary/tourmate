@@ -9,6 +9,7 @@ use App\Models\Message;
 use App\Models\PostComment;
 use App\Models\SosAlert;
 use App\Models\TourPoll;
+use App\Models\PostLike;
 use App\Models\TravelPost;
 use App\Models\User;
 use App\Models\UserFollow;
@@ -149,14 +150,16 @@ class Notify
     /**
      * A post was liked.
      */
-    public function postLiked(TravelPost $post, User $liker): ?AppNotification
+    public function postLiked(TravelPost $post, User $liker, ?string $reaction = null): ?AppNotification
     {
+        $verb = PostLike::verb($reaction);
+
         $notification = $this->record->handle(
             user: $post->author,
             category: AppNotification::CATEGORY_SOCIAL,
             type: 'post.liked',
-            title: 'Somebody liked your post',
-            body: $liker->name.' liked your post',
+            title: "Somebody {$verb} your post",
+            body: $liker->name." {$verb} your post",
             url: route('posts.show', $post->id),
             actor: $liker,
             subjectType: TravelPost::class,

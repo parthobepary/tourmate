@@ -1,4 +1,5 @@
 <script setup>
+import Card from '@/Components/Card.vue';
 /**
  * One day of the plan, with the stops inside it.
  *

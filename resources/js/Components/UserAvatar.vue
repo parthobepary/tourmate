@@ -52,7 +52,7 @@ const toneClasses = computed(() => {
             :alt="name ? `${name}'s avatar` : 'Avatar'"
             class="h-full w-full object-cover"
         />
-        <span v-else aria-hidden="true">{{ initials }}</span>
+        <span v-else aria-hidden="true">{{ initials?.slice(0, size === 'sm' ? 2 : 3) }}</span>
         <span v-if="!url && name" class="sr-only">{{ name }}</span>
     </span>
 </template>

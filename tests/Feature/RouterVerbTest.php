@@ -175,7 +175,7 @@ class RouterVerbTest extends TestCase
         $source = $this->source('Pages/TravelPosts/Partials/PostCard.vue');
 
         $this->assertStringContainsString(
-            "router.post(route('posts.like', props.post.id), {}, options)",
+            "router.post(route('posts.like', props.post.id), { reaction: next }, options)",
             $source,
             'The like does not go through router.post with its options.',
         );

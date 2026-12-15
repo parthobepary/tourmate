@@ -58,6 +58,8 @@ const form = useForm({
     visibility: props.post?.visibility ?? 'public',
     tour_plan_id: props.post?.trip?.id ?? '',
     photos: [],
+    // The saved photos that were taken off.
+    remove_photos: [],
 });
 
 const isEditing = computed(() => props.post !== null);
@@ -76,21 +78,14 @@ const visibilityHint = computed(
 
 function submit() {
     // The photos are files, so the request has to be a multipart one.
-    // On a PATCH the method has to be spelled out as well.
+    // PHP only reads files from a POST, so an edit posts and names the
+    // real verb in `_method`.
     form.transform((data) => ({
         ...data,
         tour_plan_id: data.tour_plan_id === '' ? null : data.tour_plan_id,
         traveled_on: data.traveled_on === '' ? null : data.traveled_on,
+        ...(isEditing.value ? { _method: 'patch' } : {}),
     }));
-
-    if (isEditing.value) {
-        form.patch(props.submitUrl, {
-            preserveScroll: true,
-            forceFormData: true,
-        });
-
-        return;
-    }
 
     form.post(props.submitUrl, {
         preserveScroll: true,
@@ -139,6 +134,7 @@ function submit() {
                     :form="form"
                     field="photos"
                     :limit="9"
+                    :existing="post?.photos ?? []"
                 />
             </div>
 

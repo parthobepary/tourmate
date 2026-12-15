@@ -1,4 +1,5 @@
 <script setup>
+import PublicNav from '@/Components/PublicNav.vue';
 import EmergencyNumbersPanel from '@/Components/EmergencyNumbersPanel.vue';
 import UserAvatar from '@/Components/UserAvatar.vue';
 import { Head, router } from '@inertiajs/vue3';
@@ -82,6 +83,8 @@ const openAlerts = computed(() => props.alerts.filter((alert) => ! alert.is_reso
     <Head :title="`Help — ${tour.title}`" />
 
     <div class="min-h-screen bg-surface-page">
+        <PublicNav />
+
         <main class="py-8">
             <div class="mx-auto max-w-3xl space-y-6 px-4 sm:px-6 lg:px-8">
                 <div>

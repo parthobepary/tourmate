@@ -1,5 +1,6 @@
 <script setup>
-import { computed } from 'vue';
+import { computed, onBeforeUnmount, ref, watch } from 'vue';
+import AppIcon from '@/Components/AppIcon.vue';
 import { usePage } from '@inertiajs/vue3';
 
 /**
@@ -13,6 +14,11 @@ import { usePage } from '@inertiajs/vue3';
  * one the controller used, it is shown. An `error` is shown in red,
  * because it says something did not work.
  */
+defineProps({
+    // Drawn over the page, near the bottom, rather than inside it.
+    floating: { type: Boolean, default: false },
+});
+
 const page = usePage();
 
 const message = computed(() => {
@@ -32,13 +38,38 @@ const message = computed(() => {
 
     return null;
 });
+
+// The message goes away on its own. An error stays until it is closed,
+// because it says something the person still has to deal with.
+const dismissed = ref(false);
+let timer = null;
+
+watch(
+    () => page.props.flash,
+    () => {
+        clearTimeout(timer);
+        dismissed.value = false;
+
+        if (message.value?.tone === 'success') {
+            timer = setTimeout(() => {
+                dismissed.value = true;
+            }, 6000);
+        }
+    },
+    { immediate: true },
+);
+
+onBeforeUnmount(() => clearTimeout(timer));
 </script>
 
 <template>
     <div
-        v-if="message"
+        v-if="message && ! (floating && dismissed)"
         class="flash-message"
-        :class="message.tone === 'error' ? 'flash-error' : 'flash-success'"
+        :class="[
+            message.tone === 'error' ? 'flash-error' : 'flash-success',
+            floating ? 'fixed inset-x-3 bottom-[calc(var(--tab-bar-space)+0.75rem)] z-modal md:inset-x-auto md:bottom-5 md:left-5 md:max-w-sm' : '',
+        ]"
         role="status"
     >
         <svg
@@ -72,5 +103,15 @@ const message = computed(() => {
         <p class="text-sm">
             {{ message.text }}
         </p>
+
+        <button
+            v-if="floating"
+            type="button"
+            class="-mr-2 ml-auto flex size-8 shrink-0 items-center justify-center rounded-full hover:bg-black/5"
+            aria-label="Dismiss"
+            @click="dismissed = true"
+        >
+            <AppIcon name="close" class="!size-4" />
+        </button>
     </div>
 </template>

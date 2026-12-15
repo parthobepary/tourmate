@@ -1,5 +1,7 @@
 <script setup>
-import { Link, router, useForm } from '@inertiajs/vue3';
+import AppIcon from '@/Components/AppIcon.vue';
+import { timeAgo } from '@/Composables/useTimeAgo';
+import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 import PaginationLinks from '@/Components/PaginationLinks.vue';
 import EmptyState from '@/Components/EmptyState.vue';
@@ -98,6 +100,8 @@ const filters = computed(() => {
 </script>
 
 <template>
+    <Head title="Notifications" />
+
     <AuthenticatedLayout>
         <template #header>
             <PageHeader title="Notifications" width="max-w-3xl">
@@ -134,7 +138,7 @@ const filters = computed(() => {
 
                 <div
                     v-if="filters.length > 2"
-                    class="chip-row mb-4 rounded-lg border border-line bg-surface-card"
+                    class="card chip-row mb-3 !border-t-0"
                 >
                     <button
                         v-for="filter in filters"
@@ -173,30 +177,26 @@ const filters = computed(() => {
 
                 <ul
                     v-else
-                    class="divide-y divide-line overflow-hidden rounded-card border border-line bg-surface-card"
+                    class="card p-2"
                 >
                     <li
                         v-for="notification in visible"
                         :key="notification.id"
-                        class="flex items-start gap-3 p-4 transition-colors"
-                        :class="notification.is_read ? '' : 'bg-brand-50/40'"
+                        class="flex items-center gap-3 rounded-lg p-2 transition-colors hover:bg-surface-sunken"
                     >
                         <span
-                            v-if="! notification.is_read"
-                            class="mt-2 h-2 w-2 shrink-0 rounded-full bg-brand-600"
-                            aria-label="Unread"
-                        />
-                        <span
-                            v-else
-                            class="mt-2 h-2 w-2 shrink-0 rounded-full bg-transparent"
-                        />
+                            class="flex size-12 shrink-0 items-center justify-center rounded-full"
+                            :class="notification.is_read ? 'bg-line text-ink-muted' : 'bg-brand-600 text-white'"
+                        >
+                            <AppIcon name="bell" />
+                        </span>
 
                         <button
                             type="button"
                             class="min-w-0 flex-1 text-left"
                             @click="goTo(notification)"
                         >
-                            <p class="text-sm font-semibold text-ink">
+                            <p class="text-[15px] font-semibold leading-snug text-ink">
                                 {{ notification.title }}
                             </p>
 
@@ -204,21 +204,23 @@ const filters = computed(() => {
                                 {{ notification.body }}
                             </p>
 
-                            <p class="mt-1 text-xs text-ink-faint">
+                            <p class="mt-0.5 text-[13px]" :class="notification.is_read ? 'text-ink-muted' : 'font-semibold text-brand-600'">
                                 {{ notification.category_label }}
-                                <span aria-hidden="true">·</span>
-                                {{ notification.created_at }}
+                                <span v-if="notification.category_label" aria-hidden="true">· </span>
+                                {{ timeAgo(notification.created_at) }}
                             </p>
                         </button>
 
                         <button
                             v-if="! notification.is_read"
                             type="button"
-                            class="shrink-0 text-xs font-medium text-brand-700 hover:text-brand-800"
+                            class="flex size-9 shrink-0 items-center justify-center rounded-full hover:bg-line"
+                            title="Mark as read"
+                            aria-label="Mark as read"
                             :disabled="form.processing"
                             @click="markRead(notification)"
                         >
-                            Mark read
+                            <span class="size-3 rounded-full bg-brand-600" />
                         </button>
                     </li>
                 </ul>

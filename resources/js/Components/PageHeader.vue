@@ -42,21 +42,21 @@ watch(() => props.width, reportWidth);
 </script>
 
 <template>
-    <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
+    <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        <div class="min-w-0">
             <h1 class="page-title">{{ title }}</h1>
 
             <!-- The description can be plain text or a slot, for the
                  pages whose description is a link. -->
             <p
                 v-if="description || $slots.description"
-                class="mt-1.5 text-sm text-ink-muted"
+                class="mt-0.5 hidden text-[15px] text-ink-muted sm:block"
             >
                 <slot name="description">{{ description }}</slot>
             </p>
         </div>
 
-        <div v-if="$slots.default" class="flex shrink-0 items-center gap-2">
+        <div v-if="$slots.default" class="flex flex-wrap items-center gap-2">
             <slot />
         </div>
     </div>

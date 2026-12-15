@@ -54,7 +54,7 @@ channels, conventions and known gaps — is recorded in
 
 **The inbox is a full-page, colourful Messenger.** The room list fills the width instead of sitting in a narrow column, every conversation gets its own colour — a coloured avatar, a coloured stripe down the edge of its row, a coloured pill — and a sticky panel down the right previews the room you pick: its last message, and the trip the group is going to. Tapping a row selects it; tapping the chevron opens it. The colour is derived from the room id, so a room keeps it on every device and every visit, and it is never stored.
 
-**The phone has its own shell.** Four destinations — Trips, Chat, Buses, Panel — in a bar at the bottom, rather than behind a hamburger. The bar is a flex sibling of the page content, never a fixed overlay, so it never covers the chat composer.
+**The phone has its own shell.** Home, Trips, Travellers, Notifications and Menu sit in a rounded bar that floats over the page (`BottomTabBar.vue`; its height and gap are `--tab-bar-space` in `app.css`); the top bar holds the logo, create, search and chat (`AppTopBar.vue`). The menu (`AppMenu.vue`) lists every section, from the one list in `useShell.js` that the desktop side bar also reads. The chat room hides both bars on a phone and draws its own.
 
 **The group keeps the books.** A trip's expenses page records what was spent, who paid and what each person owes, with a receipt on a private disk that only the people on the trip can open. The split is always exact — six people sharing 100 paisa get 17, 17, 17, 17, 16, 16 — and the page works out the smallest set of transfers that would settle the balances. It is a suggestion, not a payment: nothing here moves money.
 
@@ -174,19 +174,19 @@ channels, conventions and known gaps — is recorded in
 
 ## Design
 
-One light theme, driven by a token layer rather than colour literals at every call site. The brand is **sunset amber** (`#EA580C`).
+One light theme, driven by a token layer rather than colour literals at every call site. The look is a social app's: blue, grey page, white cards (`#0866FF`).
 
 | Token | Value | Use |
 |---|---|---|
-| `brand-600` | `#EA580C` | Primary fills, buttons |
-| `brand-700` | `#C2410C` | Button hover |
-| `brand-800` | `#9A3412` | Brand **text** — amber on white fails AA at 600 |
-| `brand-50` | `#FFF7ED` | Soft backgrounds, avatars, active nav |
-| `surface-page` | `#FAFAF9` | Page background |
+| `brand-600` | `#0866FF` | Primary fills, buttons |
+| `brand-700` | `#0757D6` | Button hover |
+| `brand-800` | `#0A46A6` | Darker brand text |
+| `brand-50` | `#EBF5FF` | Soft backgrounds, avatars, active nav |
+| `surface-page` | `#F0F2F5` | Page background |
 | `surface-card` | `#FFFFFF` | Cards |
-| `surface-sunken` | `#F5F5F4` | Hover, inset areas |
-| `line` | `#E7E5E4` | Hairline borders |
-| `ink` | `#1C1917` | Primary text |
+| `surface-sunken` | `#F0F2F5` | Hover, inset areas |
+| `line` | `#E4E6EB` | Hairline borders |
+| `ink` | `#080809` | Primary text |
 
 Alongside the brand there is an **avatar palette** of eight scales — `sky`, `violet`, `emerald`, `amber`, `rose`, `teal`, `indigo`, `pink`. Each carries a `100` (the soft tint), a `200` and a `400` (the wash and the bloom behind the panel), a `500` (the vivid fill) and a `600` (the text colour). They sit behind white initials, so the text is always on a strong background.
 
@@ -428,8 +428,9 @@ php artisan test
 - **The two Inertia verbs do not take their arguments in the same place.** `router.post(url, data, options)` takes three arguments and `router.delete(url, options)` takes two — a third argument to a delete is dropped on the floor, so every callback in it never runs and the button that was waiting on `onFinish` stays disabled for good. The like button called both through one name (`router[liked ? 'post' : 'delete'](url, {}, options)`), so a like worked and the unlike after it left the button dead: like, unlike, then a reload before you could like again. The verbs are called separately now, and a DELETE carries its body under `data` inside the options, because a delete has no data argument of its own.
 - **A heading has to sit on the same column as the content below it.** The heading was drawn in the layout's bar, which was as wide as the nav, while the body was a narrow centred column — so on the feed the title sat three hundred pixels to the left of the cards and the button three hundred to the right of them, on a bar twice as wide as the page. The page now declares the width of its body on the heading (`width="max-w-2xl"`), the heading passes it to the layout, and the bar is drawn at that width. A page that draws its own heading sets it on the layout instead (`header-width="max-w-4xl"`).
 - **Three rules down a page cut it into bands.** The nav, the heading and the message bar each had a border under them, so the top of every page read as three stacked strips with the content cut off below the third. The bars are white and the page is off-white, so the colour already tells them apart — the rules are gone.
-- **A phone wants the shape of a phone's own apps, not a small desktop.** On a phone the page is now one thin bar at the top — logo on the left, the bell and the menu on the right — the content, and a row of icons at the bottom with a raised button in the middle. The wide navigation and the big page title belong to the wider screens and are hidden below `sm`. The bar at the bottom has no words under its icons: a word under every icon takes the room the icon needs, and the row stops reading as a row of buttons. Each slot keeps its name in `aria-label`, where it is read out rather than drawn. The other sections stay one tap away in the menu at the top.
-- **The bar at the bottom only stays at the bottom if the content scrolls inside itself.** The layout was `min-h-screen`, so a long page grew past the window and pushed the bar out of sight — the dashboard on a phone had no bar at all. The layout now holds the screen (`flex h-dvh flex-col overflow-hidden`) and `<main>` scrolls (`overflow-y-auto`), so the bar stays where it is while the page moves under it. Because the bar is a sibling of `<main>` rather than a fixed overlay, the chat's composer is never covered by it.
+- **A phone wants the shape of a phone's own apps, not a small desktop.** One thin bar at the top, the content, and tabs at the bottom. The page's title and its buttons stay on the phone too, because they are often the only way to do the thing the page is for.
+- **An edit must not delete what it does not mention.** The trip and post forms used to drop every saved photo that was not uploaded again. Now only the ids in `remove_photos` are deleted.
+- **An ordinary page scrolls with the window; the bars are sticky.** The layout is `min-h-dvh`, the nav is `sticky top-0` and the phone's bottom bar is `sticky bottom-0`, so both stay on screen while the heading scrolls away with the content. Do not put `h-dvh overflow-hidden` back on ordinary pages: it pins the heading and leaves only a small area that scrolls. Only a `full-height` page (the chat room) holds the screen and scrolls inside itself.
 - **A page with no layout has no navigation at all.** The notifications page drew its own `<div>` and never used `AuthenticatedLayout`, so on a phone it had no bar at the top and no bar at the bottom. It uses the layout now, with the shared heading.
 - **A card with a gap on either side is a page of cards; a phone's feed is one column.** The feed's cards were rounded and spaced apart, which reads as a gallery rather than a feed. On a phone they run edge to edge with no rounding and no gap; the rounding and the gap come back at `sm`. The feed opens with a composer — a pill that says what is on your mind — the way a phone's feed does.
 - **A pinned-height scroller pushes the composer off the screen.** The chat scroller had `sm:h-[28rem] sm:flex-none`, so opening the poll panel kept its height and the composer ran past the bottom of the viewport. It now flexes (`min-h-0 flex-1`) and the poll panel is capped at `max-h-[14rem]`.

@@ -4,16 +4,21 @@
 
 @layer base {
     :root {
-        --brand-600: #ea580c;
-        --brand-700: #c2410c;
-        --brand-800: #9a3412;
-        --brand-50: #fff7ed;
-        --surface-page: #fafaf9;
+        /* The gap under the phone's floating bar, and the whole room the
+           bar takes. Anything that has to clear the bar reads these. */
+        --tab-bar-gap: max(0.75rem, env(safe-area-inset-bottom, 0px));
+        --tab-bar-space: calc(theme('spacing.bottom-bar') + var(--tab-bar-gap));
+
+        --brand-600: #0866ff;
+        --brand-700: #0757d6;
+        --brand-800: #0a46a6;
+        --brand-50: #ebf5ff;
+        --surface-page: #f0f2f5;
         --surface-card: #ffffff;
-        --surface-sunken: #f5f5f4;
-        --line: #e7e5e4;
-        --ink: #1c1917;
-        --ink-muted: #57534e;
+        --surface-sunken: #f0f2f5;
+        --line: #e4e6eb;
+        --ink: #080809;
+        --ink-muted: #5c6066;
     }
 
     html {
@@ -33,7 +38,7 @@
 
 @layer components {
     .card {
-        @apply rounded-card border border-line bg-surface-card shadow-card;
+        @apply rounded-card bg-surface-card shadow-card;
     }
 
     .btn {
@@ -46,11 +51,11 @@
     }
 
     .btn-secondary {
-        @apply btn border border-line bg-surface-card text-ink hover:bg-surface-sunken;
+        @apply btn bg-line text-ink hover:bg-line-strong;
     }
 
     .btn-ghost {
-        @apply btn text-ink-muted hover:bg-surface-sunken hover:text-ink;
+        @apply btn text-brand-700 hover:bg-brand-50;
     }
 
     .btn-danger {
@@ -76,18 +81,18 @@
     }
 
     .page-title {
-        @apply text-2xl font-bold tracking-tight text-ink sm:text-3xl;
+        @apply text-xl font-bold text-ink sm:text-2xl;
     }
 
     /* The body of a page: the vertical rhythm and the side gutters, so
        every page sits the same distance from the nav and from the
        screen edge. */
     .page-body {
-        @apply py-8 sm:py-12;
+        @apply py-3 sm:py-5;
     }
 
     .page-gutter {
-        @apply px-4 sm:px-6 lg:px-8;
+        @apply px-3 sm:px-4 lg:px-6;
     }
 
     .section-title {
@@ -103,8 +108,8 @@
     }
 
     .empty-state {
-        @apply flex flex-col items-center justify-center gap-2 rounded-card border border-dashed border-line
-               bg-surface-card px-6 py-12 text-center;
+        @apply flex flex-col items-center justify-center gap-2 rounded-card bg-surface-card px-6 py-10
+               text-center shadow-card;
     }
 
     /* A section of the composer that can be opened and closed. */
@@ -135,9 +140,31 @@
         @apply bg-brand-50 text-brand-700 hover:bg-brand-50 hover:text-brand-700;
     }
 
-    /* The row of icons at the bottom of a phone. */
+    /* The tabs at the bottom of a phone: a glass pill that floats over
+       the page. The strip around it lets taps through to the page. */
     .bottom-bar {
-        @apply shrink-0 bg-surface-card md:hidden;
+        @apply pointer-events-none px-3 pt-2 md:hidden;
+        padding-bottom: var(--tab-bar-gap);
+    }
+
+    .bottom-bar-pill {
+        @apply pointer-events-auto mx-auto flex h-bottom-bar max-w-md items-stretch gap-0.5 rounded-full
+               bg-white/90 p-1 ring-1 ring-black/5 backdrop-blur-md;
+        box-shadow: 0 10px 30px -6px rgb(0 0 0 / 0.28), 0 2px 6px rgb(0 0 0 / 0.08);
+    }
+
+    .bottom-tab {
+        @apply relative flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-full
+               text-[10px] font-semibold leading-none transition duration-200 active:scale-95;
+    }
+
+    .bottom-tab-active {
+        @apply bg-brand-50 text-brand-600;
+    }
+
+    /* The open tab's icon gives a small hop. */
+    .bottom-tab-active > :first-child {
+        animation: tab-hop 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
     }
 
     /* A photo in a grid that crops to a square without distortion. */
@@ -181,9 +208,51 @@
         display: none;
     }
 
+    /* The round grey buttons in the top bar. */
+    .circle-btn {
+        @apply relative inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-line
+               text-ink transition-colors hover:bg-line-strong;
+    }
+
+    /* Smaller to look at on a phone; the finger still gets 42px. */
+    .circle-btn-sm {
+        @apply size-[2.125rem] bg-brand-50 text-brand-600 transition duration-200 hover:bg-brand-100 active:scale-90
+               after:absolute after:-inset-1 after:content-[''];
+    }
+
+    /* A row in a menu: an icon on the left and a word beside it. */
+    .menu-row {
+        @apply flex min-h-[2.75rem] w-full items-center gap-3 rounded-lg px-2 py-1.5 text-left text-[15px]
+               font-medium text-ink transition-colors hover:bg-black/5;
+    }
+
+    /* Like, Comment and Share under a post. */
+    .post-action {
+        @apply flex min-h-[2.25rem] flex-1 items-center justify-center gap-2 rounded-md px-2 text-[15px]
+               font-semibold text-ink-muted transition-colors hover:bg-surface-sunken;
+    }
+
+    .reaction-option {
+        @apply relative rounded-full p-0.5 focus:outline-none;
+        animation: reaction-in 0.25s cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
+    }
+
+    /* The box a comment is written in. It grows with the text. */
+    .comment-box {
+        field-sizing: content;
+        @apply max-h-40 min-h-[2.25rem] min-w-0 flex-1 resize-none border-0 bg-transparent px-0 py-2 text-[15px]
+               leading-5 text-ink placeholder:text-ink-muted focus:outline-none focus:ring-0;
+    }
+
+    /* The red count on an icon. */
+    .count-badge {
+        @apply absolute -right-1 -top-1 flex h-[1.15rem] min-w-[1.15rem] items-center justify-center
+               rounded-full bg-[#e41e3f] px-1 text-[11px] font-bold leading-none text-white;
+    }
+
     /* The message the server sends back after something happens. */
     .flash-message {
-        @apply flex items-start gap-2.5 rounded-lg border px-4 py-3;
+        @apply flex items-center gap-2.5 rounded-lg border px-4 py-3 shadow-raised;
     }
 
     .flash-success {
@@ -192,5 +261,35 @@
 
     .flash-error {
         @apply border-danger-100 bg-danger-50 text-danger-700;
+    }
+}
+
+/* A page that draws its own top bar still gets the phone's bottom bar,
+   which is fixed there, so the page leaves room for it. */
+@media (max-width: 767px) {
+    :has(> [data-page-nav='member']) {
+        padding-bottom: calc(var(--tab-bar-space) + 0.5rem);
+    }
+}
+
+@keyframes tab-hop {
+    40% {
+        transform: translateY(-4px) scale(1.15) rotate(-6deg);
+    }
+}
+
+@keyframes reaction-in {
+    from {
+        opacity: 0;
+        transform: translateY(1rem) scale(0.4);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
     }
 }

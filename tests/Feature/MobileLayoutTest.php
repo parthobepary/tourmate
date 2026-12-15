@@ -8,8 +8,8 @@ use Tests\TestCase;
  * The phone layout.
  *
  * On a phone the page is one thin bar at the top, the content, and a
- * row of icons at the bottom — the way a phone's own apps do it. The
- * big navigation and the big page title belong to the wider screens.
+ * row of tabs at the bottom — the way a phone's own apps do it. The
+ * wide navigation belongs to the wider screens.
  *
  * These tests hold that shape in place.
  */
@@ -28,21 +28,16 @@ class MobileLayoutTest extends TestCase
     }
 
     /**
-     * The bar at the bottom of the phone.
+     * The tabs at the bottom of the phone: four sections and the menu,
+     * each with its name under it.
      */
-    public function test_the_bottom_bar_has_five_slots_and_no_words_under_them(): void
+    public function test_the_bottom_bar_has_four_sections_and_the_menu(): void
     {
         $source = $this->source('Components/BottomTabBar.vue');
 
-        // Five slots: home, trips, the button in the middle, the
-        // notifications and the person.
-        $this->assertSame(
-            5,
-            substr_count($source, 'key: '),
-            'The bar at the bottom of the phone does not have five slots.',
-        );
+        $this->assertSame(4, substr_count($source, 'key: '));
 
-        foreach (['dashboard', 'tours.index', 'posts.create', 'notifications.index', 'profile.edit'] as $route) {
+        foreach (['posts.index', 'tours.index', 'partners.index', 'notifications.index'] as $route) {
             $this->assertStringContainsString(
                 "route('{$route}')",
                 $source,
@@ -50,111 +45,58 @@ class MobileLayoutTest extends TestCase
             );
         }
 
-        // A word under every icon takes the room the icon needs. Each
-        // slot keeps its name in `aria-label`, where it is read out
-        // rather than drawn.
-        $this->assertStringNotContainsString(
-            '<span',
-            $source,
-            'The bar at the bottom of the phone draws a word under its icons.',
-        );
-
-        foreach (['Home', 'Trips', 'Notifications', 'Profile'] as $label) {
-            $this->assertStringContainsString(
-                "label: '{$label}'",
-                $source,
-                "The {$label} slot does not say what it is.",
-            );
+        foreach (['Home', 'Trips', 'Travellers', 'Notifications'] as $label) {
+            $this->assertStringContainsString("label: '{$label}'", $source);
         }
+
+        $this->assertStringContainsString("'Open menu'", $source);
     }
 
     /**
-     * The button in the middle of the bar stands up off the row.
-     *
-     * It is the one thing on the bar that makes something, so it is
-     * drawn as a raised circle rather than as another flat icon.
-     */
-    public function test_the_middle_of_the_bar_is_a_raised_button(): void
-    {
-        $source = $this->source('Components/BottomTabBar.vue');
-
-        $this->assertStringContainsString(
-            'isButton: true',
-            $source,
-            'The middle of the bar is an ordinary tab, so nothing stands up off the row.',
-        );
-
-        $this->assertStringContainsString(
-            'rounded-full',
-            $source,
-            'The button in the middle of the bar is not a circle.',
-        );
-
-        $this->assertStringContainsString(
-            '-translate-y-4',
-            $source,
-            'The button in the middle of the bar does not stand up off the row.',
-        );
-    }
-
-    /**
-     * The top of the page on a phone is one thin bar.
-     *
-     * The logo on one side, the bell and the menu on the other. The
-     * wide navigation and the page's title stay for the wider screens.
+     * The top of the page on a phone: the wordmark and three buttons.
      */
     public function test_the_phone_has_a_thin_bar_at_the_top(): void
     {
-        $source = $this->source('Layouts/AuthenticatedLayout.vue');
+        $source = $this->source('Components/AppTopBar.vue');
+
+        $this->assertStringContainsString('md:hidden', $source);
+
+        foreach (['Create post', 'Search trips', 'Chat'] as $label) {
+            $this->assertStringContainsString("aria-label=\"{$label}\"", $source);
+        }
 
         $this->assertStringContainsString(
-            'sm:hidden',
-            $source,
-            'The thin bar at the top of the phone is not hidden on the wider screens.',
-        );
-
-        $this->assertStringContainsString(
-            'aria-label="Open menu"',
-            $source,
-            'The thin bar at the top of the phone has no menu button.',
-        );
-
-        // The big navigation is for the wider screens.
-        $this->assertStringContainsString(
-            'sm:block',
-            $source,
-            'The wide navigation is not hidden on the phone.',
-        );
-
-        // The page title is for the wider screens too.
-        $this->assertMatchesRegularExpression(
-            '/<header\s+class="[^"]*hidden[^"]*sm:block/',
-            $source,
-            'The page title is still drawn on the phone.',
+            '<AppTopBar',
+            $this->source('Layouts/AuthenticatedLayout.vue'),
         );
     }
 
     /**
      * The bar at the bottom of the phone stays at the bottom.
      *
-     * The bar is a sibling of the content, not a fixed overlay, so the
-     * content has to scroll inside itself. Otherwise the page grows
-     * past the screen and the bar is pushed out of sight.
+     * An ordinary page scrolls with the window, so the bar is sticky.
+     * Only a full-height page, like the chat room, holds the screen.
      */
-    public function test_the_content_scrolls_inside_itself_so_the_bar_stays_put(): void
+    public function test_the_page_scrolls_with_the_window_and_the_bar_stays_put(): void
     {
         $source = $this->source('Layouts/AuthenticatedLayout.vue');
 
         $this->assertStringContainsString(
-            'flex h-dvh flex-col overflow-hidden',
+            "fullHeight ? 'flex h-dvh flex-col overflow-hidden' : 'flex min-h-dvh flex-col'",
             $source,
-            'The layout does not hold the whole screen, so the bar can be pushed out of sight.',
+            'An ordinary page does not scroll with the window.',
+        );
+
+        $this->assertDoesNotMatchRegularExpression(
+            '/<main\s+class="[^"]*overflow-y-auto/',
+            $source,
+            'The content scrolls inside itself, so the heading never moves away.',
         );
 
         $this->assertMatchesRegularExpression(
-            '/<main\s+class="[^"]*overflow-y-auto/',
+            '/<BottomTabBar[^>]*class="[^"]*sticky bottom-0/',
             $source,
-            'The content does not scroll inside itself, so the bar is pushed out of sight.',
+            'The bar at the bottom of the phone is pushed out of sight on a long page.',
         );
     }
 

@@ -3,12 +3,26 @@
 namespace App\Http\Requests;
 
 use App\Models\User;
+use App\Rules\MobileNumber;
+use App\Support\PhoneNumber;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
 class ProfileUpdateRequest extends FormRequest
 {
+    /**
+     * Put the phone into its stored form before it is checked.
+     */
+    protected function prepareForValidation(): void
+    {
+        $phone = $this->input('phone');
+
+        if (is_string($phone)) {
+            $this->merge(['phone' => PhoneNumber::normalize($phone) ?? $phone]);
+        }
+    }
+
     /**
      * Get the validation rules that apply to the request.
      *
@@ -27,7 +41,15 @@ class ProfileUpdateRequest extends FormRequest
                 Rule::unique(User::class)->ignore($this->user()->id),
             ],
             'bio' => ['nullable', 'string', 'max:1000'],
-            'phone' => ['nullable', 'string', 'max:32'],
+            // The phone can be used to log in, so two people cannot have
+            // the same one. A number saved before this rule is left
+            // alone until the person changes it.
+            'phone' => $this->input('phone') === $this->user()->phone
+                ? ['nullable', 'string', 'max:32']
+                : [
+                    'bail', 'nullable', 'string', 'max:32', new MobileNumber,
+                    Rule::unique(User::class)->ignore($this->user()->id),
+                ],
             'gender' => ['nullable', Rule::in(User::GENDERS)],
             'city' => ['nullable', 'string', 'max:120'],
             'avatar' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],

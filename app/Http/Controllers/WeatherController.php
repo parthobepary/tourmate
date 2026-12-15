@@ -25,18 +25,14 @@ class WeatherController extends Controller
      */
     public function show(Request $request, FindWeather $find): Response
     {
-        $destination = trim((string) $request->query('destination', ''));
+        $destination = $request->query('destination');
+        $destination = is_string($destination) ? mb_substr(trim($destination), 0, 120) : '';
         $date = $this->date($request->query('date'));
-
-        $reports = $destination === '' ? [] : $find->handleRange($destination, $date, 7);
 
         return Inertia::render('Weather/Show', [
             'destination' => $destination,
             'date' => $date->toDateString(),
-            'forecasts' => array_map(
-                fn (WeatherReport $report): array => $report->toDisplayArray(),
-                $reports,
-            ),
+            'forecasts' => $this->forecasts($request, $find, $destination, $date),
             'limitations' => $this->limitations(),
         ]);
     }
@@ -57,17 +53,32 @@ class WeatherController extends Controller
             ? CarbonImmutable::parse($tour->start_date->toDateString())
             : CarbonImmutable::today();
 
-        $reports = $destination === '' ? [] : $find->handleRange($destination, $start, 7);
-
         return Inertia::render('Weather/Show', [
             'destination' => $destination,
             'date' => $start->toDateString(),
-            'forecasts' => array_map(
-                fn (WeatherReport $report): array => $report->toDisplayArray(),
-                $reports,
-            ),
+            'forecasts' => $this->forecasts($request, $find, $destination, $start),
             'limitations' => $this->limitations(),
         ]);
+    }
+
+    /**
+     * The week's forecasts, sent after the page.
+     *
+     * Looking a forecast up can take half a minute, so the page opens
+     * first and the forecasts follow.
+     */
+    private function forecasts(Request $request, FindWeather $find, string $destination, CarbonImmutable $start): mixed
+    {
+        if ($destination === '') {
+            return [];
+        }
+
+        $asker = (string) ($request->user()?->id ?? $request->ip());
+
+        return Inertia::defer(fn (): array => array_map(
+            fn (WeatherReport $report): array => $report->toDisplayArray(),
+            $find->handleRange($destination, $start, 7, $asker),
+        ));
     }
 
     /**

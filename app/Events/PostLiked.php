@@ -49,12 +49,13 @@ class PostLiked implements ShouldBroadcastNow
     {
         $liker = $this->like->user;
         $post = $this->like->travelPost;
+        $verb = PostLike::verb($this->like->reaction);
 
         return [
             'id' => $this->like->id,
             'type' => 'post.liked',
-            'title' => 'Somebody liked your post',
-            'body' => $liker->name.' liked your post'.($post->destination ? ' about '.$post->destination : ''),
+            'title' => "Somebody {$verb} your post",
+            'body' => $liker->name." {$verb} your post".($post->destination ? ' about '.$post->destination : ''),
             'url' => route('posts.show', $post->id),
             'actor' => [
                 'id' => $liker->id,

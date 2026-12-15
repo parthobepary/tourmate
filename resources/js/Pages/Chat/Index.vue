@@ -9,7 +9,7 @@ import { groupTone, isGroup, roomMeta, typeLabel } from '@/Composables/conversat
 import { timeAgo } from '@/Composables/useTimeFormatting';
 import { useChatGroups } from '@/Composables/useChatGroups';
 import { messagePreview } from '@/Composables/useMessagePreview';
-import { Head, Link, usePage } from '@inertiajs/vue3';
+import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
 import { useInbox } from '@/Composables/useInbox';
 
@@ -93,10 +93,16 @@ const selectedRoom = computed(() => {
 /**
  * Choose a room for the panel.
  *
- * The panel is a preview, so choosing a room does not navigate. The room
- * still opens in a second click, from the panel's own button.
+ * On a wide screen the panel previews the room and opens it with its own
+ * button. A smaller screen has no panel, so the room opens straight away.
  */
 function select(room) {
+    if (! window.matchMedia('(min-width: 1024px)').matches) {
+        router.visit(route('chat.show', room.id));
+
+        return;
+    }
+
     selectedId.value = room.id;
 }
 
@@ -169,7 +175,7 @@ function roomPreview(conversation) {
                  across a wide screen leaves a river of empty space
                  between the room and its preview. -->
             <div>
-                <div class="py-6 sm:py-8 lg:py-0">
+                <div>
                     <EmptyState
                         v-if="rooms.length === 0"
                         title="No conversations yet"
@@ -256,7 +262,7 @@ function roomPreview(conversation) {
                                 type="search"
                                 placeholder="Search conversations"
                                 aria-label="Search conversations"
-                                class="input pl-9"
+                                class="h-10 w-full rounded-full border-0 bg-surface-card pl-9 pr-10 text-[15px] shadow-card focus:outline-none focus:ring-2 focus:ring-brand-500"
                             >
 
                             <button
@@ -308,23 +314,13 @@ function roomPreview(conversation) {
                                      lists them, rather than as a stack
                                      of separate cards. -->
                                 <ul
-                                    class="divide-y divide-line overflow-hidden rounded-card border border-line bg-surface-card shadow-card"
+                                    class="overflow-hidden rounded-card bg-surface-card py-1 shadow-card"
                                 >
                                     <li
                                         v-for="conversation in group.rooms"
                                         :key="conversation.id"
                                         class="relative"
                                     >
-                                        <!-- The room's own colour as a stripe
-                                             down the edge of the row. It is
-                                             what makes the list colourful
-                                             without making it loud. -->
-                                        <span
-                                            class="absolute inset-y-0 left-0 w-1"
-                                            :class="conversationColor(conversation).bar"
-                                            aria-hidden="true"
-                                        />
-
                                         <!-- The row. The whole row is the
                                              target, so a room is one tap
                                              away on a phone. -->

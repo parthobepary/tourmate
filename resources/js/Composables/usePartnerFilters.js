@@ -30,12 +30,19 @@ export function hasActivePartnerFilters(filters) {
  * @param {import('vue').Ref<object>} filters
  */
 export function usePartnerFilters(filters) {
-    const query = ref({ ...filters.value });
+    // A filter that is not set comes as null, and a select with no
+    // option for null shows nothing at all. An empty string is what its
+    // "Any" option holds.
+    const blanks = (values) => Object.fromEntries(
+        Object.entries(values).map(([key, value]) => [key, value ?? '']),
+    );
+
+    const query = ref(blanks(filters.value));
 
     // The URL is the truth, so a back navigation or a cleared form has
     // to be reflected in the fields.
     watch(filters, (value) => {
-        query.value = { ...value };
+        query.value = blanks(value);
     });
 
     /**

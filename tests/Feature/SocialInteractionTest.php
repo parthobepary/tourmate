@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Interest;
 use App\Models\PostComment;
+use App\Models\AppNotification;
 use App\Models\PostLike;
 use App\Models\PostReport;
 use App\Models\TourPlan;
@@ -71,6 +72,44 @@ class SocialInteractionTest extends TestCase
             'id' => $post->id,
             'likes_count' => 1,
         ]);
+    }
+
+    public function test_a_reaction_can_be_changed_without_counting_twice(): void
+    {
+        $user = User::factory()->create();
+        $other = User::factory()->create();
+        $post = $this->makePost(User::factory()->create());
+
+        $this->actingAs($other)->post("/posts/{$post->id}/like");
+        $this->actingAs($user)->post("/posts/{$post->id}/like", ['reaction' => 'haha']);
+
+        $told = AppNotification::query()->count();
+
+        $this->actingAs($user)->post("/posts/{$post->id}/like", ['reaction' => 'love']);
+
+        $this->assertSame(2, $post->refresh()->likes_count);
+
+        // Changing the reaction does not tell the author a second time.
+        $this->assertDatabaseCount('notifications', $told);
+
+        foreach (['/feed', "/posts/{$post->id}", "/profile/{$post->user_id}"] as $page) {
+            $this->get($page)->assertInertia(fn ($inertia) => $inertia
+                ->where("my_reactions.{$post->id}", 'love')
+                ->where("post_reactions.{$post->id}.like", 1)
+                ->where("post_reactions.{$post->id}.love", 1)
+                ->missing("post_reactions.{$post->id}.haha"));
+        }
+    }
+
+    public function test_an_unknown_reaction_is_refused(): void
+    {
+        $post = $this->makePost(User::factory()->create());
+
+        $this->actingAs(User::factory()->create())
+            ->post("/posts/{$post->id}/like", ['reaction' => 'meh'])
+            ->assertSessionHasErrors('reaction');
+
+        $this->assertDatabaseCount('post_likes', 0);
     }
 
     public function test_the_database_refuses_a_duplicate_like(): void

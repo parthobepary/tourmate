@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Actions\StoreAvatar;
 use App\Http\Requests\ProfileUpdateRequest;
 use App\Models\EmergencyContact;
+use App\Models\PostLike;
 use App\Models\TravelPost;
 use App\Models\User;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
@@ -139,6 +140,13 @@ class ProfileController extends Controller
             ],
             'trips' => $trips,
             'posts' => $posts->map(fn (TravelPost $post): array => $post->toCardArray())->all(),
+            // So the like button starts in the right state here too.
+            'liked_post_ids' => $viewer === null ? [] : PostLike::query()
+                ->where('user_id', $viewer->id)
+                ->whereIn('travel_post_id', $posts->pluck('id'))
+                ->pluck('travel_post_id')
+                ->all(),
+            ...PostLike::summaryFor($posts->pluck('id')->all(), $viewer),
         ]);
     }
 

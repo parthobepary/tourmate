@@ -275,16 +275,16 @@ function withdraw() {
             </template>
         </PublicNav>
 
-        <main class="py-8">
-            <div class="mx-auto max-w-4xl space-y-6 px-4 sm:px-6 lg:px-8">
-                <div class="overflow-hidden rounded-card border border-line bg-surface-card shadow-card">
+        <main class="py-0 sm:py-5">
+            <div class="mx-auto max-w-4xl space-y-3 sm:space-y-4 sm:px-4 lg:px-6">
+                <div class="overflow-hidden bg-surface-card shadow-card sm:rounded-card">
                     <TripCover
                         :cover-url="tour.cover_url"
                         :alt="tour.title"
                         :placeholder="tour.destination"
                     />
 
-                    <div class="p-6 sm:p-8">
+                    <div class="p-4 sm:p-6">
                         <div class="flex flex-wrap items-start justify-between gap-4">
                             <div class="min-w-0">
                                 <span

@@ -1,4 +1,6 @@
 <script setup>
+import AppTopBar from '@/Components/AppTopBar.vue';
+import BottomTabBar from '@/Components/BottomTabBar.vue';
 import AppLogo from '@/Components/AppLogo.vue';
 import FlashMessage from '@/Components/FlashMessage.vue';
 import { Link, usePage } from '@inertiajs/vue3';
@@ -12,117 +14,86 @@ defineProps({
     },
 });
 
+const links = [
+    { route: 'posts.index', label: 'Feed' },
+    { route: 'tours.index', label: 'Trips' },
+    { route: 'partners.index', label: 'Travellers' },
+    { route: 'guides.index', label: 'Guides' },
+    { route: 'accommodations.index', label: 'Stay' },
+    { route: 'places.index', label: 'Places' },
+    { route: 'buses.index', label: 'Buses' },
+];
+
 const page = usePage();
 const isLoggedIn = computed(() => Boolean(page.props.auth?.user));
 </script>
 
 <template>
-    <div>
-        <nav class="bg-surface-card">
+    <!-- Somebody who is signed in keeps the app's own bars on a public
+         page, so opening a trip does not feel like leaving the app.
+
+         `contents` takes this box out of the layout, so the bar sticks
+         to the page rather than to the box. -->
+    <div
+        v-if="isLoggedIn"
+        class="contents"
+        data-page-nav="member"
+    >
+        <AppTopBar />
+        <FlashMessage floating />
+        <BottomTabBar class="fixed inset-x-0 bottom-0 z-sheet" />
+    </div>
+
+    <div
+        v-else
+        class="contents"
+        data-page-nav="guest"
+    >
+        <nav class="sticky top-0 z-sheet bg-surface-card shadow-bar">
             <div
                 :class="wide ? 'max-w-6xl' : 'max-w-4xl'"
-                class="mx-auto flex h-16 items-center justify-between px-4 sm:px-6 lg:px-8"
+                class="mx-auto flex h-14 items-center justify-between gap-3 px-3 sm:px-4 lg:px-6"
             >
-                <Link :href="isLoggedIn ? route('dashboard') : '/'">
+                <Link href="/">
                     <AppLogo />
                 </Link>
 
-                <!-- The row never wraps. A link that breaks onto a second
-                     line doubles the height of the bar on a phone. -->
-                <div class="flex items-center gap-2 text-sm whitespace-nowrap sm:gap-4">
-                    <slot name="links" />
-
-                    <!-- The bus catalogue is public, so it is offered to
-                         guests as well as signed-in travellers. It is hidden
-                         on a phone, where the row would otherwise wrap — a
-                         signed-in traveller has it in the tab bar, and a
-                         guest reaches it from the home page. -->
+                <div class="flex items-center gap-2 whitespace-nowrap text-[15px]">
                     <Link
-                        :href="route('buses.index')"
-                        class="hidden min-h-[2.5rem] items-center px-2 text-ink-muted transition-colors hover:text-ink sm:inline-flex"
+                        v-for="link in links"
+                        :key="link.route"
+                        :href="route(link.route)"
+                        class="hidden min-h-[2.5rem] items-center rounded-lg px-3 font-semibold transition-colors lg:inline-flex"
+                        :class="route().current(link.route) ? 'bg-brand-50 text-brand-700' : 'text-ink-muted hover:bg-surface-sunken'"
                     >
-                        Buses
+                        {{ link.label }}
                     </Link>
 
-                    <!-- The place search is public too, for the same
-                         reason. -->
-                    <Link
-                        :href="route('places.index')"
-                        class="hidden min-h-[2.5rem] items-center px-2 text-ink-muted transition-colors hover:text-ink sm:inline-flex"
-                    >
-                        Places
+                    <Link :href="route('login')" class="btn-primary">
+                        Log in
                     </Link>
 
-                    <!-- The accommodation search is public too. -->
-                    <Link
-                        :href="route('accommodations.index')"
-                        class="hidden min-h-[2.5rem] items-center px-2 text-ink-muted transition-colors hover:text-ink sm:inline-flex"
-                    >
-                        Stay
+                    <Link :href="route('register')" class="btn-secondary hidden sm:inline-flex">
+                        Sign up
                     </Link>
-
-                    <!-- The feed is public too — a signed-out reader sees
-                         the public posts and nothing else. -->
-                    <Link
-                        :href="route('posts.index')"
-                        class="hidden min-h-[2.5rem] items-center px-2 text-ink-muted transition-colors hover:text-ink sm:inline-flex"
-                    >
-                        Feed
-                    </Link>
-
-                    <!-- The traveller directory. It is public too — every
-                         profile in it is filtered by that person's own
-                         discovery setting, so a traveller who has turned it
-                         off is simply not in the list. -->
-                    <Link
-                        :href="route('partners.index')"
-                        class="hidden min-h-[2.5rem] items-center px-2 text-ink-muted transition-colors hover:text-ink sm:inline-flex"
-                    >
-                        Travellers
-                    </Link>
-
-                    <!-- The guide search is public too. -->
-                    <Link
-                        :href="route('guides.index')"
-                        class="hidden min-h-[2.5rem] items-center px-2 text-ink-muted transition-colors hover:text-ink sm:inline-flex"
-                    >
-                        Guides
-                    </Link>
-
-                    <template v-if="isLoggedIn">
-                        <Link
-                            :href="route('dashboard')"
-                            class="inline-flex min-h-[2.5rem] items-center px-2 text-ink-muted transition-colors hover:text-ink"
-                        >
-                            Dashboard
-                        </Link>
-                    </template>
-
-                    <template v-else>
-                        <Link
-                            :href="route('login')"
-                            class="inline-flex min-h-[2.5rem] items-center px-2 text-ink-muted transition-colors hover:text-ink"
-                        >
-                            Log in
-                        </Link>
-
-                        <Link :href="route('register')" class="btn-primary">
-                            Register
-                        </Link>
-                    </template>
                 </div>
+            </div>
+
+            <!-- The same links on a smaller screen, in a row that scrolls
+                 sideways. -->
+            <div class="scroll-hidden flex gap-1 overflow-x-auto px-3 pb-2 lg:hidden">
+                <Link
+                    v-for="link in links"
+                    :key="link.route"
+                    :href="route(link.route)"
+                    class="inline-flex min-h-[2.25rem] shrink-0 items-center rounded-full px-3.5 text-sm font-semibold"
+                    :class="route().current(link.route) ? 'bg-brand-50 text-brand-700' : 'bg-surface-sunken text-ink'"
+                >
+                    {{ link.label }}
+                </Link>
             </div>
         </nav>
 
-        <!-- The message the server sends back after something happens.
-             It belongs under the bar, above the page. -->
-        <div class="bg-surface-card">
-            <div
-                :class="wide ? 'max-w-6xl' : 'max-w-4xl'"
-                class="mx-auto px-4 py-3 sm:px-6 lg:px-8"
-            >
-                <FlashMessage />
-            </div>
-        </div>
+        <FlashMessage floating />
     </div>
 </template>

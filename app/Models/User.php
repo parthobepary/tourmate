@@ -512,6 +512,25 @@ class User extends Authenticatable
     }
 
     /**
+     * The same three lists as subqueries, for a page that only filters by
+     * them: the database does it in one trip instead of one for each list.
+     */
+    public function blockedIdsQuery(): \Illuminate\Database\Query\Builder
+    {
+        return \Illuminate\Support\Facades\DB::table('user_blocks')->where('blocker_id', $this->id)->select('blocked_id');
+    }
+
+    public function blockerIdsQuery(): \Illuminate\Database\Query\Builder
+    {
+        return \Illuminate\Support\Facades\DB::table('user_blocks')->where('blocked_id', $this->id)->select('blocker_id');
+    }
+
+    public function followingIdsQuery(): \Illuminate\Database\Query\Builder
+    {
+        return \Illuminate\Support\Facades\DB::table('user_follows')->where('follower_id', $this->id)->select('followed_id');
+    }
+
+    /**
      * The ids of the trips whose members-only posts this person may read.
      *
      * A post that is only visible to the travellers of a trip is read
@@ -605,8 +624,8 @@ class User extends Authenticatable
         }
 
         $query->where('id', '!=', $user->id)
-            ->whereNotIn('id', $user->blockedIds())
-            ->whereNotIn('id', $user->blockerIds());
+            ->whereNotIn('id', $user->blockedIdsQuery())
+            ->whereNotIn('id', $user->blockerIdsQuery());
     }
 
     /**

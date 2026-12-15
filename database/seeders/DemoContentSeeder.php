@@ -775,14 +775,20 @@ class DemoContentSeeder extends Seeder
     {
         $tour->expenses()->delete();
 
+        // Every expense is shared by the people who paid for something.
+        // Without shares the board says everybody is owed money.
+        $people = array_map(fn (array $expense): int => $expense['payer']->id, $expenses);
+
         foreach ($expenses as $expense) {
-            $tour->expenses()->create([
+            $row = $tour->expenses()->create([
                 'user_id' => $expense['payer']->id,
                 'title' => $expense['title'],
                 'amount' => $expense['amount'],
                 'category' => $expense['category'],
                 'spent_on' => now()->subDays($expense['days_ago'])->toDateString(),
             ]);
+
+            $row->saveShares($people);
         }
     }
 }

@@ -1,7 +1,12 @@
 <script setup>
+import AppIcon from '@/Components/AppIcon.vue';
 import Dropdown from '@/Components/Dropdown.vue';
+import ReactionButton from '@/Pages/TravelPosts/Partials/ReactionButton.vue';
+import ReactionIcon from '@/Components/ReactionIcon.vue';
 import ReportDialog from '@/Components/ReportDialog.vue';
 import UserAvatar from '@/Components/UserAvatar.vue';
+import { reactions } from '@/Composables/reactions';
+import { timeAgo } from '@/Composables/useTimeAgo';
 import { useCopyLink } from '@/Composables/useCopyLink';
 import { Link, router, usePage } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
@@ -36,6 +41,16 @@ const reporting = ref(false);
 // arrive.
 const liked = ref(props.isLiked);
 const likesCount = ref(props.post.likes_count ?? 0);
+
+// Which reaction it is, and how many of each kind the post has.
+const reaction = ref(serverReaction() ?? (props.isLiked ? 'like' : null));
+const counts = ref(serverCounts() ?? {});
+
+// The three commonest kinds, drawn beside the total.
+const topReactions = computed(() => reactions
+    .filter(({ key }) => counts.value[key] > 0)
+    .sort((a, b) => counts.value[b.key] - counts.value[a.key])
+    .slice(0, 3));
 
 const { copied, failed, copy } = useCopyLink('Link copied');
 
@@ -75,17 +90,54 @@ const visibility = computed(
     () => visibilityLabels[props.post.visibility] ?? props.post.visibility,
 );
 
-const posted = computed(() => {
-    if (! props.post.created_at) {
+const posted = computed(() => timeAgo(props.post.created_at));
+
+const travelled = computed(() => {
+    if (! props.post.traveled_on) {
         return '';
     }
 
-    return new Date(props.post.created_at).toLocaleDateString(undefined, {
+    return new Date(`${props.post.traveled_on}T00:00:00`).toLocaleDateString(undefined, {
         day: 'numeric',
         month: 'short',
         year: 'numeric',
     });
 });
+
+// A long story is folded, so one post does not fill the whole screen.
+const expanded = ref(false);
+const isLong = computed(() => (props.post.body?.length ?? 0) > 320);
+
+// A short post with no photo is written larger.
+const isShort = computed(
+    () => ! props.post.photos?.length && (props.post.body?.length ?? 0) <= 85,
+);
+
+// At most five photos are drawn, and the last one says how many more
+// there are.
+const shownPhotos = computed(() => (props.post.photos ?? []).slice(0, 5));
+const morePhotos = computed(() => (props.post.photos?.length ?? 0) - shownPhotos.value.length);
+
+/**
+ * How the photo at a position sits in the grid of six columns.
+ */
+function photoClass(index) {
+    const count = shownPhotos.value.length;
+
+    if (count === 1) {
+        return 'col-span-6 max-h-[36rem]';
+    }
+
+    if (count === 2 || count === 4) {
+        return 'col-span-3 aspect-square';
+    }
+
+    if (count === 3) {
+        return index === 0 ? 'col-span-6 aspect-[16/10]' : 'col-span-3 aspect-square';
+    }
+
+    return index < 2 ? 'col-span-3 aspect-square' : 'col-span-2 aspect-square';
+}
 
 /**
  * The post as the server has just left it.
@@ -98,7 +150,8 @@ const posted = computed(() => {
 function freshPost() {
     const shared = page.props;
 
-    const list = shared.posts?.data;
+    // The feed pages its posts; a profile sends a plain list.
+    const list = shared.posts?.data ?? shared.posts;
 
     if (Array.isArray(list)) {
         // The id comes from the component's own props — the page's
@@ -110,41 +163,74 @@ function freshPost() {
 }
 
 /**
- * Like or un-like the post.
- *
- * The button waits for the server rather than guessing, so the count on
- * screen is the count that was written.
- *
- * The request keeps the component's state, so the server's answer does
- * not come back as fresh props on this component — the card keeps its
- * own copy of the like and puts it back the way the server left it.
- * Without this the button stays "Liked" after an unlike, because the
- * prop it reads is frozen.
+ * The reader's reaction as the page's props have it.
  */
-function toggleLike() {
-    if (busy.value || ! currentUser.value) {
+function serverReaction() {
+    const mine = page.props.my_reactions;
+
+    return mine ? (mine[props.post.id] ?? null) : undefined;
+}
+
+/**
+ * How many of each reaction the post has, as the page's props have it.
+ */
+function serverCounts() {
+    const counts = page.props.post_reactions;
+
+    return counts ? { ...counts[props.post.id] } : undefined;
+}
+
+/**
+ * React to the post, change the reaction, or take it back with null.
+ *
+ * The card moves straight away so it feels like a tap, and the server's
+ * answer confirms it a moment later. The request keeps the component's
+ * state, so the card keeps its own copy and puts it back the way the
+ * server left it.
+ */
+function react(next) {
+    if (busy.value || ! currentUser.value || next === reaction.value) {
         return;
     }
 
     busy.value = true;
 
-    const wasLiked = liked.value;
-    const wasCount = likesCount.value;
+    const was = {
+        liked: liked.value,
+        reaction: reaction.value,
+        counts: { ...counts.value },
+        total: likesCount.value,
+    };
 
-    // The button moves straight away so it feels like a tap, and the
-    // server's answer confirms it a moment later.
-    liked.value = ! wasLiked;
-    likesCount.value = Math.max(0, wasCount + (liked.value ? 1 : -1));
+    const moved = { ...was.counts };
+
+    if (was.reaction) {
+        moved[was.reaction] = Math.max(0, (moved[was.reaction] ?? 0) - 1);
+    }
+
+    if (next) {
+        moved[next] = (moved[next] ?? 0) + 1;
+    }
+
+    liked.value = Boolean(next);
+    reaction.value = next;
+    counts.value = moved;
+    likesCount.value = Math.max(0, was.total + (next ? 1 : 0) - (was.reaction ? 1 : 0));
 
     const options = {
         preserveScroll: true,
         preserveState: true,
         onSuccess: () => {
-            // The server is the source of truth. It answers with
-            // the count it wrote and the list of liked posts.
-            const server = page.props.liked_post_ids ?? [];
+            // The server is the source of truth. A page that does not
+            // send the reactions has nothing to say about them, so the
+            // reader's own tap stands.
+            const mine = serverReaction();
 
-            liked.value = server.includes(props.post.id);
+            if (mine !== undefined) {
+                reaction.value = mine;
+                liked.value = Boolean(mine);
+                counts.value = serverCounts() ?? counts.value;
+            }
 
             const fresh = freshPost();
 
@@ -155,8 +241,10 @@ function toggleLike() {
         onError: () => {
             // The request failed, so the optimistic change is
             // undone rather than left on screen.
-            liked.value = wasLiked;
-            likesCount.value = wasCount;
+            liked.value = was.liked;
+            reaction.value = was.reaction;
+            counts.value = was.counts;
+            likesCount.value = was.total;
         },
         onFinish: () => {
             busy.value = false;
@@ -168,8 +256,8 @@ function toggleLike() {
     // takes them as its second — so calling them through one name
     // would drop the options on the delete, and `onFinish` would never
     // run. The button would then stay disabled for good.
-    if (liked.value) {
-        router.post(route('posts.like', props.post.id), {}, options);
+    if (next) {
+        router.post(route('posts.like', props.post.id), { reaction: next }, options);
     } else {
         router.delete(route('posts.unlike', props.post.id), options);
     }
@@ -189,10 +277,10 @@ function blockAuthor() {
 
 <template>
     <article
-        class="overflow-hidden rounded-none border-x-0 border-t border-b border-line bg-surface-card shadow-card sm:rounded-card sm:border sm:shadow-card"
+        class="overflow-visible rounded-none bg-surface-card shadow-card sm:rounded-card"
     >
         <!-- The author, and the trip the post is about. -->
-        <header class="flex items-start gap-3 p-4">
+        <header class="flex items-start gap-2.5 px-4 pt-3">
             <Link
                 :href="route('profile.show', post.author?.id)"
                 class="shrink-0"
@@ -205,71 +293,33 @@ function blockAuthor() {
             </Link>
 
             <div class="min-w-0 flex-1">
-                <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                <p class="text-[15px] leading-snug text-ink">
                     <Link
                         :href="route('profile.show', post.author?.id)"
-                        class="inline-flex min-h-[2rem] items-center truncate text-sm font-semibold text-ink hover:underline"
-                    >
-                        {{ post.author?.name }}
-                    </Link>
+                        class="font-semibold hover:underline"
+                    >{{ post.author?.name }}</Link>
 
-                    <span class="text-xs text-ink-faint">·</span>
-
-                    <span class="text-xs text-ink-muted">
-                        {{ posted }}
+                    <span v-if="post.destination" class="text-ink-muted">
+                        is in <span class="font-semibold text-ink">{{ post.destination }}</span>
                     </span>
-                </div>
+                </p>
 
-                <p class="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-ink-muted">
-                    <span
-                        class="inline-flex items-center gap-1"
-                        :title="visibility"
-                    >
-                        <svg
-                            class="size-3 text-ink-faint"
-                            fill="none"
-                            viewBox="0 0 24 24"
-                            stroke="currentColor"
-                            stroke-width="2"
-                            aria-hidden="true"
-                        >
-                            <path
-                                stroke-linecap="round"
-                                stroke-linejoin="round"
-                                d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"
-                            />
-                        </svg>
+                <p class="flex flex-wrap items-center gap-x-1.5 text-[13px] text-ink-muted">
+                    <Link :href="route('posts.show', post.id)" class="hover:underline">{{ posted }}</Link>
+                    <span aria-hidden="true">·</span>
 
-                        {{ visibility }}
-                    </span>
-
-                    <template v-if="post.destination || post.traveled_on">
-                        <span class="text-xs text-ink-faint">·</span>
-
-                        <span class="inline-flex items-center gap-1">
-                            <svg
-                                class="size-3 text-ink-faint"
-                                fill="none"
-                                viewBox="0 0 24 24"
-                                stroke="currentColor"
-                                stroke-width="2"
-                                aria-hidden="true"
-                            >
-                                <path
-                                    stroke-linecap="round"
-                                    stroke-linejoin="round"
-                                    d="M17.657 16.657L13.414 20.9a2 2 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"
-                                />
-                                <path
-                                    stroke-linecap="round"
-                                    stroke-linejoin="round"
-                                    d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"
-                                />
-                            </svg>
-
-                            {{ post.destination || post.traveled_on }}
-                        </span>
+                    <template v-if="post.traveled_on">
+                        <span>Travelled {{ travelled }}</span>
+                        <span aria-hidden="true">·</span>
                     </template>
+
+                    <span :title="visibility">
+                        <AppIcon
+                            :name="post.visibility === 'public' ? 'globe' : (post.visibility === 'private' ? 'lock' : 'people')"
+                            class="!size-3.5"
+                        />
+                        <span class="sr-only">{{ visibility }}</span>
+                    </span>
                 </p>
             </div>
 
@@ -284,17 +334,10 @@ function blockAuthor() {
                 <template #trigger>
                     <button
                         type="button"
-                        class="inline-flex min-h-[2.5rem] min-w-[2.5rem] items-center justify-center rounded-lg p-2 text-ink-faint transition-colors hover:bg-surface-sunken hover:text-ink"
+                        class="-mr-2 inline-flex size-9 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-surface-sunken"
                         aria-label="More actions"
                     >
-                        <svg
-                            class="size-5"
-                            fill="currentColor"
-                            viewBox="0 0 20 20"
-                            aria-hidden="true"
-                        >
-                            <path d="M10 6a2 2 0 100-4 2 2 0 000 4zM10 12a2 2 0 100-4 2 2 0 000 4zM10 18a2 2 0 100-4 2 2 0 000 4z" />
-                        </svg>
+                        <AppIcon name="more" />
                     </button>
                 </template>
 
@@ -319,94 +362,98 @@ function blockAuthor() {
         </header>
 
         <!-- The text. -->
-        <p
-            v-if="post.body"
-            class="whitespace-pre-line px-4 pb-3 text-sm leading-relaxed text-ink"
-        >
-            {{ post.body }}
-        </p>
-
-        <!-- The photos. The first one spans the row on its own, so a
-             single photo is not shrunk into a square. -->
         <div
-            v-if="post.photos?.length"
-            class="grid gap-0.5"
-            :class="post.photos.length === 1 ? 'grid-cols-1' : 'grid-cols-2'"
+            v-if="post.body"
+            class="px-4 pb-3 pt-2 text-ink"
+        >
+            <p
+                class="whitespace-pre-line break-words"
+                :class="[
+                    isShort ? 'text-2xl leading-8' : 'text-[15px] leading-5',
+                    isLong && ! expanded ? 'line-clamp-5' : '',
+                ]"
+            >{{ post.body }}</p>
+
+            <button
+                v-if="isLong && ! expanded"
+                type="button"
+                class="mt-1 text-[15px] font-semibold text-ink-muted hover:underline"
+                @click="expanded = true"
+            >
+                See more
+            </button>
+        </div>
+
+        <!-- The photos, edge to edge. -->
+        <div
+            v-if="shownPhotos.length"
+            class="mt-2 grid grid-cols-6 gap-0.5"
         >
             <Link
-                v-for="(photo, index) in post.photos"
+                v-for="(photo, index) in shownPhotos"
                 :key="photo.id"
                 :href="route('posts.show', post.id)"
-                class="overflow-hidden bg-surface-sunken"
-                :class="post.photos.length === 3 && index === 0 ? 'col-span-2 row-span-2' : ''"
+                class="relative overflow-hidden bg-surface-sunken"
+                :class="photoClass(index)"
             >
                 <img
                     :src="photo.url"
-                    alt=""
-                    class="aspect-square w-full object-cover"
-                    :class="post.photos.length === 1 ? 'aspect-[4/3]' : ''"
+                    :alt="`Photo ${index + 1} by ${post.author?.name}`"
+                    class="h-full w-full object-cover"
                     loading="lazy"
                 >
+
+                <span
+                    v-if="morePhotos > 0 && index === shownPhotos.length - 1"
+                    class="absolute inset-0 flex items-center justify-center bg-black/50 text-3xl font-semibold text-white"
+                >
+                    +{{ morePhotos }}
+                </span>
             </Link>
         </div>
 
         <!-- The trip the post is about. -->
-        <div
+        <Link
             v-if="post.trip"
-            class="mx-4 my-3 flex items-center gap-2 rounded-lg bg-surface-sunken px-3 py-2"
+            :href="route('tours.show', post.trip.slug)"
+            class="flex items-center gap-3 bg-surface-sunken px-4 py-2.5 transition-colors hover:bg-line"
+            :class="shownPhotos.length ? '' : 'mx-4 mb-1 rounded-lg'"
         >
-            <svg
-                class="size-4 shrink-0 text-ink-faint"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-                stroke-width="2"
-                aria-hidden="true"
-            >
-                <path
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    d="M17.657 16.657L13.414 20.9a2 2 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"
-                />
-                <path
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"
-                />
-            </svg>
+            <AppIcon name="trips" class="shrink-0 text-ink-muted" />
 
-            <Link
-                :href="route('tours.show', post.trip.slug)"
-                class="inline-flex min-h-[2rem] items-center truncate text-sm font-medium text-ink hover:underline"
-            >
-                {{ post.trip.title }}
-            </Link>
-        </div>
+            <span class="min-w-0">
+                <span class="block truncate text-[13px] text-ink-muted">{{ post.trip.destination }}</span>
+                <span class="block truncate text-[15px] font-semibold text-ink">{{ post.trip.title }}</span>
+            </span>
+        </Link>
 
         <!-- The counts. -->
         <div
             v-if="likesCount || post.comments_count"
-            class="flex items-center gap-4 px-4 py-2 text-xs text-ink-muted"
+            class="flex items-center justify-between px-4 py-2.5 text-[15px] text-ink-muted"
         >
-            <span v-if="likesCount" class="inline-flex items-center gap-1">
-                <svg
-                    class="size-3.5 text-brand-600"
-                    fill="currentColor"
-                    viewBox="0 0 24 24"
-                    aria-hidden="true"
-                >
-                    <path
-                        d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"
-                    />
-                </svg>
-
-                {{ likesCount }}
+            <span class="inline-flex items-center gap-1.5">
+                <template v-if="likesCount">
+                    <span class="flex">
+                        <ReactionIcon
+                            v-for="(kind, index) in topReactions"
+                            :key="kind.key"
+                            :name="kind.key"
+                            :title="`${kind.label}: ${counts[kind.key]}`"
+                            class="relative size-5 ring-2 ring-surface-card"
+                            :class="index ? '-ml-1' : ''"
+                            :style="{ zIndex: 3 - index }"
+                        />
+                    </span>
+                    {{ likesCount }}
+                    <span class="sr-only">reactions</span>
+                </template>
             </span>
 
             <Link
                 v-if="post.comments_count"
                 :href="route('posts.show', post.id)"
-                class="inline-flex min-h-[2rem] items-center hover:underline"
+                class="hover:underline"
             >
                 {{ post.comments_count }}
                 {{ post.comments_count === 1 ? 'comment' : 'comments' }}
@@ -414,77 +461,28 @@ function blockAuthor() {
         </div>
 
         <!-- The actions. -->
-        <div class="flex items-center border-t border-line">
-            <button
-                type="button"
-                class="flex flex-1 items-center justify-center gap-1.5 px-2 py-2.5 text-sm font-medium transition-colors"
-                :class="liked ? 'text-brand-700' : 'text-ink-muted hover:bg-surface-sunken hover:text-ink'"
-                :disabled="busy || ! currentUser"
-                :aria-pressed="liked"
-                @click="toggleLike"
-            >
-                <svg
-                    class="size-4"
-                    :fill="liked ? 'currentColor' : 'none'"
-                    viewBox="0 0 24 24"
-                    stroke="currentColor"
-                    stroke-width="2"
-                    aria-hidden="true"
-                >
-                    <path
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"
-                    />
-                </svg>
-
-                {{ liked ? 'Liked' : 'Like' }}
-            </button>
+        <div class="mx-3 flex items-center gap-1 border-t border-line py-1">
+            <ReactionButton
+                :reaction="reaction"
+                :disabled="! currentUser"
+                @react="react"
+            />
 
             <Link
                 :href="route('posts.show', post.id)"
-                class="flex flex-1 items-center justify-center gap-1.5 px-2 py-2.5 text-sm font-medium text-ink-muted transition-colors hover:bg-surface-sunken hover:text-ink"
+                class="post-action"
             >
-                <svg
-                    class="size-4"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    stroke="currentColor"
-                    stroke-width="2"
-                    aria-hidden="true"
-                >
-                    <path
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"
-                    />
-                </svg>
-
+                <AppIcon name="chat" class="!size-5" />
                 Comment
             </Link>
 
-            <!-- The share action copies the link. There is no public
-                 post feed to share into yet, so a link is the share. -->
+            <!-- The share action copies the link. -->
             <button
                 type="button"
-                class="flex flex-1 items-center justify-center gap-1.5 px-2 py-2.5 text-sm font-medium text-ink-muted transition-colors hover:bg-surface-sunken hover:text-ink"
+                class="post-action"
                 @click="share"
             >
-                <svg
-                    class="size-4"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    stroke="currentColor"
-                    stroke-width="2"
-                    aria-hidden="true"
-                >
-                    <path
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        d="M13.19 8.688a4.5 4.5 0 011.242 7.244l-4.5 4.5a4.5 4.5 0 01-6.364-6.364l1.757-1.757m13.35-.622l1.757-1.757a4.5 4.5 0 00-6.364-6.364l-4.5 4.5a4.5 4.5 0 001.242 7.244"
-                    />
-                </svg>
-
+                <AppIcon name="share" class="!size-5" />
                 Share
             </button>
         </div>

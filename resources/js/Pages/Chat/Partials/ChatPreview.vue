@@ -63,7 +63,7 @@ function preview(conversation) {
          leaves it, so it stays beside the room list however far down
          the list the reader has gone. -->
     <aside
-        class="relative flex min-h-0 flex-col overflow-hidden rounded-card border border-line shadow-card lg:sticky lg:top-6 lg:h-[calc(100vh-13rem)]"
+        class="relative flex min-h-0 flex-col overflow-hidden rounded-card border border-line shadow-card lg:sticky lg:top-[4.75rem] lg:h-[calc(100vh-6rem)]"
         :class="tone.tint"
     >
             <!-- The coloured wash behind the panel. Two radial blooms over a

@@ -1,4 +1,5 @@
 <script setup>
+import AppIcon from '@/Components/AppIcon.vue';
 import UserAvatar from '@/Components/UserAvatar.vue';
 import TripCover from '@/Pages/TourPlans/Partials/TripCover.vue';
 import { statusClasses, statusLabels } from '@/Composables/tourStatus';
@@ -49,7 +50,7 @@ const badge = computed(() => {
 
 <template>
     <div
-        class="flex flex-col overflow-hidden rounded-card border border-line bg-surface-card shadow-card transition-shadow hover:shadow-raised"
+        class="card flex flex-col overflow-hidden transition-shadow hover:shadow-raised"
     >
         <Link
             :href="route('tours.show', trip.slug)"
@@ -73,101 +74,56 @@ const badge = computed(() => {
             </span>
         </Link>
 
-        <div class="flex flex-1 flex-col p-5">
-            <h3 class="font-semibold text-ink">
+        <div class="flex flex-1 flex-col p-4">
+            <p class="text-[13px] font-semibold uppercase text-danger-600">{{ dateRange }}</p>
+
+            <h3 class="mt-0.5 text-[17px] font-semibold leading-snug text-ink">
                 <Link
                     :href="route('tours.show', trip.slug)"
-                    class="inline-block min-h-[2rem] py-1 hover:text-brand-800 hover:underline"
+                    class="line-clamp-2 hover:underline"
                 >
                     {{ trip.title }}
                 </Link>
             </h3>
 
-            <p class="mt-0.5 flex items-center gap-1.5 text-sm text-ink-muted">
-                <svg
-                    class="size-3.5 shrink-0 text-ink-faint"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    stroke="currentColor"
-                    stroke-width="2"
-                    aria-hidden="true"
+            <p class="mt-1 flex items-center gap-1.5 text-[15px] text-ink-muted">
+                <AppIcon name="place" class="!size-4 shrink-0" />
+                <span class="truncate">{{ trip.destination }}</span>
+            </p>
+
+            <p class="mt-1 text-[15px] text-ink-muted">
+                {{ budget }} ·
+                <span :class="seatsLeft === 0 ? 'font-medium text-danger-600' : ''">{{ seatsLabel }}</span>
+                <span class="sr-only">{{ groupSize }}</span>
+            </p>
+
+            <div class="mt-2 flex items-center justify-between gap-2 pb-3">
+                <span v-if="trip.user" class="flex min-w-0 items-center gap-2">
+                    <UserAvatar
+                        class="!size-6 !text-[9px]"
+                        :url="trip.user.avatar_url"
+                        :initials="trip.user.initials"
+                        size="sm"
+                    />
+                    <span class="truncate text-[13px] text-ink-muted">{{ trip.user.name }}</span>
+                </span>
+
+                <!-- The kind of trip, so a traveller can tell a beach run
+                     from a hill trek without opening it. -->
+                <span
+                    v-if="trip.trip_type_label"
+                    class="shrink-0 rounded-full bg-surface-sunken px-2.5 py-1 text-xs font-medium text-ink-muted"
                 >
-                    <path
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        d="M17.657 16.657L13.414 20.9a2 2 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"
-                    />
-                    <path
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"
-                    />
-                </svg>
-
-                {{ trip.destination }}
-            </p>
-
-            <!-- The kind of trip, so a traveller can tell a beach run
-                 from a hill trek without opening it. -->
-            <p
-                v-if="trip.trip_type_label"
-                class="mt-2 inline-flex rounded-full bg-surface-sunken px-2.5 py-1 text-xs font-medium text-ink-muted"
-            >
-                {{ trip.trip_type_label }}
-            </p>
-
-            <dl
-                class="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 text-sm text-ink-muted"
-            >
-                <div>
-                    <dt class="text-xs font-medium uppercase tracking-wide text-ink-faint">
-                        Dates
-                    </dt>
-                    <dd class="mt-0.5">{{ dateRange }}</dd>
-                </div>
-
-                <div>
-                    <dt class="text-xs font-medium uppercase tracking-wide text-ink-faint">
-                        Budget
-                    </dt>
-                    <dd class="mt-0.5">{{ budget }}</dd>
-                </div>
-
-                <div>
-                    <dt class="text-xs font-medium uppercase tracking-wide text-ink-faint">
-                        Group
-                    </dt>
-                    <dd class="mt-0.5">{{ groupSize }}</dd>
-                </div>
-
-                <div>
-                    <dt class="text-xs font-medium uppercase tracking-wide text-ink-faint">
-                        Seats
-                    </dt>
-                    <dd
-                        class="mt-0.5"
-                        :class="seatsLeft === 0 ? 'font-medium text-danger-600' : ''"
-                    >
-                        {{ seatsLabel }}
-                    </dd>
-                </div>
-            </dl>
-
-            <div
-                v-if="trip.user"
-                class="mt-5 flex items-center gap-2 border-t border-line pt-4"
-            >
-                <UserAvatar
-                    :url="trip.user.avatar_url"
-                    :initials="trip.user.initials"
-                    :name="trip.user.name"
-                    size="sm"
-                />
-
-                <span class="truncate text-sm text-ink-muted">
-                    {{ trip.user.name }}
+                    {{ trip.trip_type_label }}
                 </span>
             </div>
+
+            <Link
+                :href="route('tours.show', trip.slug)"
+                class="btn-secondary mt-auto w-full"
+            >
+                View trip
+            </Link>
         </div>
     </div>
 </template>

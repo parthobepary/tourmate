@@ -17,7 +17,8 @@ import { computed, reactive, ref } from 'vue';
 const props = defineProps({
     destination: { type: String, default: '' },
     date: { type: String, default: '' },
-    forecasts: { type: Array, default: () => [] },
+    // Sent after the page, so it is not there at first.
+    forecasts: { type: Array, default: null },
     limitations: { type: Object, default: () => ({}) },
 });
 

@@ -62,8 +62,16 @@ defineEmits(['search']);
             </div>
         </form>
 
+        <!-- The forecast is still being looked up. -->
+        <div v-if="forecasts === null || loading" class="space-y-3" role="status">
+            <p class="text-sm text-ink-muted">
+                Looking up the forecast. The first time for a place can take up to a minute.
+            </p>
+            <div v-for="n in 3" :key="n" class="h-28 animate-pulse rounded-lg bg-surface-card" />
+        </div>
+
         <!-- The forecast. -->
-        <div v-if="forecasts.length" class="space-y-3">
+        <div v-else-if="forecasts.length" class="space-y-3">
             <article
                 v-for="forecast in forecasts"
                 :key="forecast.date"

@@ -20,18 +20,28 @@ const emit = defineEmits(['open']);
 
 const { fileInput, items, pick, remove } = usePhotoPreview(props.form, props.field, props.limit);
 
-const room = computed(() => props.limit - items.value.length);
+// The saved photos that are staying. Taking one off writes its id into
+// the form's `remove_photos`, and the server deletes only those.
+const kept = computed(() => props.existing.filter(
+    (photo) => ! (props.form.remove_photos ?? []).includes(photo.id),
+));
+
+const room = computed(() => props.limit - kept.value.length - items.value.length);
+
+function removeExisting(photo) {
+    props.form.remove_photos = [...(props.form.remove_photos ?? []), photo.id];
+}
 </script>
 
 <template>
     <div class="space-y-3">
         <!-- The photos already saved, plus the ones just picked. -->
         <div
-            v-if="existing.length || items.length"
+            v-if="kept.length || items.length"
             class="grid grid-cols-3 gap-2 sm:grid-cols-4"
         >
             <div
-                v-for="photo in existing"
+                v-for="photo in kept"
                 :key="`existing-${photo.id}`"
                 class="relative overflow-hidden rounded-lg border border-line bg-surface-sunken"
             >
@@ -46,6 +56,7 @@ const room = computed(() => props.limit - items.value.length);
                     type="button"
                     class="absolute right-1 top-1 flex size-7 items-center justify-center rounded-full bg-stone-900/70 text-white"
                     :aria-label="`Remove photo ${photo.id}`"
+                    @click="removeExisting(photo)"
                 >
                     <svg class="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
@@ -87,7 +98,7 @@ const room = computed(() => props.limit - items.value.length);
                 <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
             </svg>
 
-            {{ items.length ? 'Add more photos' : 'Add photos' }}
+            {{ kept.length || items.length ? 'Add more photos' : 'Add photos' }}
         </button>
 
         <input

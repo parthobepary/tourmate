@@ -355,6 +355,27 @@ class TravelPostTest extends TestCase
         ]);
     }
 
+    public function test_an_edit_keeps_the_photos_that_were_not_taken_off(): void
+    {
+        $author = User::factory()->create();
+
+        $post = $this->makePost($author);
+
+        $kept = $post->photos()->create(['path' => 'post-photos/kept.jpg', 'position' => 0]);
+        $removed = $post->photos()->create(['path' => 'post-photos/removed.jpg', 'position' => 1]);
+
+        $this->actingAs($author)
+            ->patch("/posts/{$post->id}", [
+                'body' => 'Changed',
+                'visibility' => TravelPost::VISIBILITY_PUBLIC,
+                'remove_photos' => [$removed->id],
+            ])
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('travel_post_photos', ['id' => $kept->id]);
+        $this->assertDatabaseMissing('travel_post_photos', ['id' => $removed->id]);
+    }
+
     public function test_only_the_author_may_remove_a_post(): void
     {
         $author = User::factory()->create();

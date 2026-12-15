@@ -30,6 +30,47 @@ class AuthenticationTest extends TestCase
         $response->assertRedirect(route('dashboard', absolute: false));
     }
 
+    public function test_users_can_log_in_with_their_phone(): void
+    {
+        $user = User::factory()->create(['phone' => '01712345678']);
+
+        foreach (['01712345678', '+880 1712-345678'] as $phone) {
+            $this->post('/login', ['email' => $phone, 'password' => 'password']);
+
+            $this->assertAuthenticatedAs($user);
+            $this->post('/logout');
+        }
+
+        $this->post('/login', ['email' => '01712345678', 'password' => 'wrong-password'])
+            ->assertSessionHasErrors('email');
+
+        $this->assertGuest();
+    }
+
+    public function test_a_phone_on_two_accounts_logs_nobody_in(): void
+    {
+        User::factory()->count(2)->create(['phone' => '01712345678']);
+
+        $this->post('/login', ['email' => '01712345678', 'password' => 'password'])
+            ->assertSessionHasErrors('email');
+
+        $this->assertGuest();
+    }
+
+    public function test_a_profile_cannot_take_somebody_elses_phone(): void
+    {
+        User::factory()->create(['phone' => '01712345678']);
+        $user = User::factory()->create(['phone' => '01812345678']);
+
+        $this->actingAs($user)->patch('/profile', [
+            'name' => $user->name,
+            'email' => $user->email,
+            'phone' => '+8801712345678',
+        ])->assertSessionHasErrors('phone');
+
+        $this->assertSame('01812345678', $user->refresh()->phone);
+    }
+
     public function test_users_can_not_authenticate_with_invalid_password(): void
     {
         $user = User::factory()->create();

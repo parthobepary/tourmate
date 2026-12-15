@@ -2,6 +2,8 @@
 
 namespace App\Http\Requests\Auth;
 
+use App\Models\User;
+use App\Support\PhoneNumber;
 use Illuminate\Auth\Events\Lockout;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -28,7 +30,8 @@ class LoginRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'email' => ['required', 'string', 'email'],
+            // An email address or a mobile number.
+            'email' => ['required', 'string', 'max:255'],
             'password' => ['required', 'string'],
         ];
     }
@@ -42,7 +45,7 @@ class LoginRequest extends FormRequest
     {
         $this->ensureIsNotRateLimited();
 
-        if (! Auth::attempt($this->only('email', 'password'), $this->boolean('remember'))) {
+        if (! Auth::attempt([...$this->identity(), 'password' => $this->input('password')], $this->boolean('remember'))) {
             RateLimiter::hit($this->throttleKey());
 
             throw ValidationException::withMessages([
@@ -51,6 +54,26 @@ class LoginRequest extends FormRequest
         }
 
         RateLimiter::clear($this->throttleKey());
+    }
+
+    /**
+     * Who is logging in: the column and the value to look them up by.
+     *
+     * @return array<string, int|string>
+     */
+    private function identity(): array
+    {
+        $phone = PhoneNumber::normalize($this->input('email'));
+
+        if ($phone === null) {
+            return ['email' => $this->input('email')];
+        }
+
+        // A number on more than one account does not say whose it is, so
+        // it matches nobody and those people log in with their email.
+        $ids = User::query()->where('phone', $phone)->limit(2)->pluck('id');
+
+        return ['id' => $ids->count() === 1 ? $ids->first() : 0];
     }
 
     /**
@@ -81,6 +104,9 @@ class LoginRequest extends FormRequest
      */
     public function throttleKey(): string
     {
-        return Str::transliterate(Str::lower($this->string('email')).'|'.$this->ip());
+        // One number counts once, however it was typed.
+        $login = PhoneNumber::normalize($this->input('email')) ?? Str::lower($this->string('email'));
+
+        return Str::transliterate($login.'|'.$this->ip());
     }
 }

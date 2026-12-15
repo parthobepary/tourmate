@@ -20,6 +20,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Redirect;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -38,15 +39,108 @@ class TravelPostController extends Controller
             ->paginate(12)
             ->withQueryString();
 
+        $postIds = $posts->pluck('id')->all();
+
+        // The same shape the post page sends, so the card shows the
+        // linked trip and a plain date here too.
+        $posts->through(fn (TravelPost $post): array => $post->toCardArray());
+
         return Inertia::render('TravelPosts/Index', [
             'posts' => $posts,
             // Which of the posts the reader has already liked, so the
             // button starts in the right state.
-            'liked_post_ids' => $this->likedPostIds($posts->pluck('id')->all(), $user),
+            'liked_post_ids' => $this->likedPostIds($postIds, $user),
+            ...PostLike::summaryFor($postIds, $user),
             'filters' => [
                 'scope' => $request->query('scope', 'all'),
             ],
+            'upcoming_trips' => $this->upcomingTrips($user),
+            'my_next_trips' => $this->myNextTrips($user),
+            'suggested_travellers' => $this->suggestedTravellers($user),
         ]);
+    }
+
+    /**
+     * The next open trips, for the row at the top of the feed.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function upcomingTrips(?User $user): array
+    {
+        return TourPlan::query()
+            ->visibleTo($user)
+            ->open()
+            ->with('user:id,name,avatar')
+            ->orderBy('start_date')
+            ->limit(8)
+            ->get(['id', 'user_id', 'title', 'slug', 'destination', 'start_date', 'cover_image'])
+            ->map(fn (TourPlan $trip): array => [
+                'id' => $trip->id,
+                'title' => $trip->title,
+                'slug' => $trip->slug,
+                'destination' => $trip->destination,
+                'start_date' => $trip->start_date?->toDateString(),
+                'cover_url' => $trip->cover_url,
+                'planner' => $trip->user?->toSummaryArray(),
+            ])
+            ->all();
+    }
+
+    /**
+     * The reader's own next trips, planned or joined, for beside the feed.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function myNextTrips(?User $user): array
+    {
+        if ($user === null) {
+            return [];
+        }
+
+        return TourPlan::query()
+            ->where(fn ($query) => $query
+                ->where('user_id', $user->id)
+                ->orWhereHas('members', fn ($members) => $members->whereKey($user->id)))
+            ->whereDate('start_date', '>=', today())
+            ->orderBy('start_date')
+            ->limit(3)
+            ->get(['id', 'title', 'slug', 'destination', 'start_date'])
+            ->map(fn (TourPlan $trip): array => [
+                'id' => $trip->id,
+                'title' => $trip->title,
+                'slug' => $trip->slug,
+                'destination' => $trip->destination,
+                'start_date' => $trip->start_date?->toDateString(),
+            ])
+            ->all();
+    }
+
+    /**
+     * A few travellers the reader does not follow yet.
+     *
+     * The same rules as the directory: nobody who turned discovery off,
+     * and nobody on either side of a block.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function suggestedTravellers(?User $user): array
+    {
+        if ($user === null) {
+            return [];
+        }
+
+        return User::query()
+            ->discoverable()
+            ->visibleTo($user)
+            ->whereNotIn('id', $user->followingIdsQuery())
+            ->orderByDesc('id')
+            ->limit(5)
+            ->get(['id', 'name', 'avatar', 'city'])
+            ->map(fn (User $traveller): array => [
+                ...$traveller->toSummaryArray(),
+                'city' => $traveller->city,
+            ])
+            ->all();
     }
 
     /**
@@ -138,6 +232,7 @@ class TravelPostController extends Controller
             // The same list the feed sends, so the card can read the
             // like state the same way on both pages.
             'liked_post_ids' => $this->likedPostIds([$post->id], $user),
+            ...PostLike::summaryFor([$post->id], $user),
         ]);
     }
 
@@ -210,10 +305,22 @@ class TravelPostController extends Controller
     {
         $this->authorize('like', $post);
 
+        $validated = $request->validate([
+            'reaction' => ['nullable', 'string', Rule::in(PostLike::REACTIONS)],
+        ]);
+
+        $reaction = $validated['reaction'] ?? PostLike::REACTION_LIKE;
+
         $like = PostLike::query()->firstOrCreate([
             'travel_post_id' => $post->id,
             'user_id' => $request->user()->id,
-        ]);
+        ], ['reaction' => $reaction]);
+
+        // Changing one reaction for another moves no count and tells
+        // nobody again.
+        if (! $like->wasRecentlyCreated && $like->reaction !== $reaction) {
+            $like->update(['reaction' => $reaction]);
+        }
 
         // The count is only moved when the like is new — the row's own
         // creation is what says so.
@@ -223,7 +330,7 @@ class TravelPostController extends Controller
             (new BroadcastToRoom())->handle(new PostLiked($like));
 
             // And it is written down, so it survives a refresh.
-            (new Notify(app(RecordNotification::class)))->postLiked($post, $request->user());
+            (new Notify(app(RecordNotification::class)))->postLiked($post, $request->user(), $reaction);
         }
 
         return back();
@@ -321,39 +428,38 @@ class TravelPostController extends Controller
     }
 
     /**
-     * Replace the photos on a post.
+     * Change the photos on a post.
      *
-     * The form sends the photos it is keeping by id, and the ones that
-     * are dropped are removed along with their files.
+     * Only the photos the person took off are removed. The ones already
+     * on the post stay, and the new ones go after them.
      */
     private function syncPhotos(
         TravelPostRequest $request,
         TravelPost $post,
         StorePostPhoto $storePhoto,
     ): void {
-        $files = $request->file('photos', []);
+        $removed = array_map('intval', (array) $request->input('remove_photos', []));
 
-        $keep = [];
+        foreach ($post->photos()->whereIn('id', $removed)->get() as $photo) {
+            $storePhoto->delete($photo->path);
 
-        if (is_array($files)) {
-            foreach (array_values($files) as $index => $file) {
-                $path = $storePhoto($file);
-
-                $photo = $post->photos()->create([
-                    'path' => $path,
-                    'position' => $index,
-                ]);
-
-                $keep[] = $photo->id;
-            }
+            $photo->delete();
         }
 
-        foreach ($post->photos()->get() as $photo) {
-            if (! in_array($photo->id, $keep, true)) {
-                $storePhoto->delete($photo->path);
+        $files = $request->file('photos', []);
 
-                $photo->delete();
-            }
+        if (! is_array($files)) {
+            return;
+        }
+
+        $room = max(0, 9 - $post->photos()->count());
+        $position = ($post->photos()->max('position') ?? -1) + 1;
+
+        foreach (array_slice(array_values($files), 0, $room) as $index => $file) {
+            $post->photos()->create([
+                'path' => $storePhoto($file),
+                'position' => $position + $index,
+            ]);
         }
     }
 

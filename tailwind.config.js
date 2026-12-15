@@ -18,7 +18,7 @@ export default {
     theme: {
         extend: {
             fontFamily: {
-                sans: ['Figtree', ...defaultTheme.fontFamily.sans],
+                sans: ['"Segoe UI"', 'system-ui', '-apple-system', ...defaultTheme.fontFamily.sans],
             },
 
             colors: {
@@ -29,33 +29,33 @@ export default {
                 // whole scale out keeps `brand-700` the colour this file
                 // means it to be.
                 brand: {
-                    50: '#FFF7ED',
-                    100: '#FFEDD5',
-                    200: '#FED7AA',
-                    300: '#FDBA74',
-                    400: '#FB923C',
-                    500: '#F97316',
-                    600: '#EA580C',
-                    700: '#C2410C',
-                    800: '#9A3412',
-                    900: '#7C2D12',
+                    50: '#EBF5FF',
+                    100: '#D8EAFF',
+                    200: '#B3D4FF',
+                    300: '#7DB5FF',
+                    400: '#4593FF',
+                    500: '#1877F2',
+                    600: '#0866FF',
+                    700: '#0757D6',
+                    800: '#0A46A6',
+                    900: '#0B3579',
                 },
 
                 surface: {
-                    page: '#FAFAF9',
+                    page: '#F0F2F5',
                     card: '#FFFFFF',
-                    sunken: '#F5F5F4',
+                    sunken: '#F0F2F5',
                 },
 
                 line: {
-                    DEFAULT: '#E7E5E4',
-                    strong: '#D6D3D1',
+                    DEFAULT: '#E4E6EB',
+                    strong: '#CED0D4',
                 },
 
                 ink: {
-                    DEFAULT: '#1C1917',
-                    muted: '#57534E',
-                    faint: '#A8A29E',
+                    DEFAULT: '#080809',
+                    muted: '#5C6066',
+                    faint: '#777B81',
                 },
 
                 danger: {
@@ -142,20 +142,20 @@ export default {
             },
 
             boxShadow: {
-                card: '0 1px 2px 0 rgb(28 25 23 / 0.04)',
-                raised: '0 2px 8px -2px rgb(28 25 23 / 0.10), 0 1px 2px 0 rgb(28 25 23 / 0.04)',
+                card: '0 1px 2px 0 rgb(0 0 0 / 0.12)',
+                raised: '0 2px 12px 0 rgb(0 0 0 / 0.15)',
                 overlay: '0 20px 40px -12px rgb(28 25 23 / 0.25)',
-                bar: '0 -1px 0 0 rgb(231 229 228 / 0.9), 0 -4px 16px -8px rgb(28 25 23 / 0.12)',
+                bar: '0 1px 2px 0 rgb(0 0 0 / 0.12)',
             },
 
             borderRadius: {
-                card: '0.875rem',
+                card: '0.5rem',
             },
 
             spacing: {
                 // The height of the mobile bottom tab bar. One token, so the
                 // bar and the padding that clears it cannot drift apart.
-                'bottom-bar': '4rem',
+                'bottom-bar': '3.25rem',
             },
 
             maxWidth: {

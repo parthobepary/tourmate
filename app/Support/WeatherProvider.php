@@ -3,7 +3,8 @@
 namespace App\Support;
 
 use App\Models\WeatherReport;
-use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\RateLimiter;
 
 /**
  * Weather, looked up through a provider.
@@ -38,70 +39,122 @@ class WeatherProvider
     }
 
     /**
-     * A forecast for one destination and one date.
+     * The forecasts for a destination on a list of dates.
      *
-     * The answer is stored in `weather_reports` so the same question is
-     * not asked twice, and so the page can say how old the forecast is.
+     * The days already known and still good come from `weather_reports`.
+     * The rest are asked for **together, in one question** — a week used
+     * to be seven questions, one after the other, which took minutes.
      *
-     * @return WeatherReport|null
+     * @param  list<string>  $dates  As Y-m-d.
+     * @param  string|null  $asker  Who is asking, so one visitor cannot
+     *                              keep the provider busy.
+     * @return list<WeatherReport>
      */
-    public function forecast(string $destination, CarbonImmutable|string $date): ?WeatherReport
+    public function forecasts(string $destination, array $dates, ?string $asker = null): array
     {
         $destination = trim($destination);
 
-        if ($destination === '') {
-            return null;
+        if ($destination === '' || $dates === []) {
+            return [];
         }
 
-        $date = $date instanceof CarbonImmutable
-            ? $date->toDateString()
-            : CarbonImmutable::parse($date)->toDateString();
-
-        $existing = WeatherReport::query()
+        $known = WeatherReport::query()
             ->where('destination', $destination)
-            ->whereDate('for_date', $date)
-            ->first();
+            ->whereBetween('for_date', [min($dates), max($dates).' 23:59:59'])
+            ->get()
+            ->keyBy(fn (WeatherReport $report): string => $report->for_date->toDateString());
 
-        // A forecast that is still good is served from the table.
-        if ($existing !== null && ! $existing->isStale()) {
-            return $existing;
+        $missing = array_values(array_filter(
+            $dates,
+            fn (string $date): bool => ! $known->has($date) || $known[$date]->isStale(),
+        ));
+
+        if ($missing !== [] && $this->mayAsk($destination, $missing, $asker)) {
+            foreach ($this->ask($destination, $missing) as $date => $report) {
+                $known[$date] = $report;
+            }
         }
 
+        // A day nobody could answer for is left out. An old forecast is
+        // kept: it is still a real one, and the page says it is old.
+        return array_values(array_filter(array_map(
+            fn (string $date): ?WeatherReport => $known->get($date),
+            $dates,
+        )));
+    }
+
+    /**
+     * Whether the provider may be asked now.
+     *
+     * A question that was just asked is not asked again, whether it was
+     * answered or not.
+     *
+     * @param  list<string>  $dates
+     */
+    private function mayAsk(string $destination, array $dates, ?string $asker): bool
+    {
+        if (! $this->isConfigured()) {
+            return false;
+        }
+
+        $question = 'weather-asked:'.sha1(mb_strtolower($destination).'|'.implode(',', $dates));
+
+        if (Cache::has($question)) {
+            return false;
+        }
+
+        if ($asker !== null && ! RateLimiter::attempt('weather:'.$asker, 10, fn (): bool => true, 3600)) {
+            return false;
+        }
+
+        return Cache::add($question, true, now()->addMinutes(10));
+    }
+
+    /**
+     * Ask the provider, and write down what it found.
+     *
+     * @param  list<string>  $dates
+     * @return array<string, WeatherReport>
+     */
+    private function ask(string $destination, array $dates): array
+    {
         $answer = $this->client->structuredWithWebSearch(
             system: $this->prompt(),
-            payload: [
-                'destination' => $destination,
-                'date' => $date,
-            ],
+            payload: ['destination' => $destination, 'dates' => $dates],
             schema: $this->schema(),
         );
 
-        $cleaned = $this->clean($answer['forecast'] ?? null);
+        $reports = [];
 
-        if ($cleaned === null) {
-            // The provider did not answer. The old row, if there is one,
-            // is left exactly as it was — it is still a real forecast,
-            // it is just old, and the page says so.
-            return $existing;
-        }
+        foreach (is_array($answer['forecasts'] ?? null) ? $answer['forecasts'] : [] as $forecast) {
+            $date = is_array($forecast) ? ($forecast['date'] ?? null) : null;
+            $cleaned = $this->clean($forecast);
 
-        return WeatherReport::query()->updateOrCreate(
-            ['destination' => $destination, 'for_date' => $date],
-            [
-                'high_c' => $cleaned['high_c'],
-                'low_c' => $cleaned['low_c'],
-                'rain_chance' => $cleaned['rain_chance'],
-                'condition' => $cleaned['condition'],
-                'summary' => $cleaned['summary'],
+            // Only the days that were asked for, and only the first
+            // answer for each.
+            if ($cleaned === null || ! in_array($date, $dates, true) || isset($reports[$date])) {
+                continue;
+            }
+
+            $report = WeatherReport::query()
+                ->where('destination', $destination)
+                ->whereDate('for_date', $date)
+                ->first() ?? new WeatherReport(['destination' => $destination, 'for_date' => $date]);
+
+            $report->fill([
+                ...$cleaned,
                 'provider' => self::PROVIDER_NAME,
-                'source_url' => $cleaned['source_url'],
                 'fetched_at' => now(),
                 // A forecast goes stale after a few hours. The page
                 // says when it was checked, so an old one is never
                 // passed off as a current one.
                 'expires_at' => now()->addHours(WeatherReport::FRESH_HOURS),
-            ],
-        );
+            ])->save();
+
+            $reports[$date] = $report;
+        }
+
+        return $reports;
     }
 
     /**
@@ -194,21 +247,25 @@ class WeatherProvider
         return [
             'type' => 'object',
             'properties' => [
-                'forecast' => [
-                    'type' => 'object',
-                    'properties' => [
-                        'high_c' => ['type' => ['number', 'null']],
-                        'low_c' => ['type' => ['number', 'null']],
-                        'rain_chance' => ['type' => ['number', 'null']],
-                        'condition' => ['type' => ['string', 'null']],
-                        'summary' => ['type' => ['string', 'null']],
-                        'source_url' => ['type' => ['string', 'null']],
+                'forecasts' => [
+                    'type' => 'array',
+                    'items' => [
+                        'type' => 'object',
+                        'properties' => [
+                            'date' => ['type' => 'string'],
+                            'high_c' => ['type' => ['number', 'null']],
+                            'low_c' => ['type' => ['number', 'null']],
+                            'rain_chance' => ['type' => ['number', 'null']],
+                            'condition' => ['type' => ['string', 'null']],
+                            'summary' => ['type' => ['string', 'null']],
+                            'source_url' => ['type' => ['string', 'null']],
+                        ],
+                        'required' => ['date', 'high_c', 'low_c', 'rain_chance', 'condition', 'summary', 'source_url'],
+                        'additionalProperties' => false,
                     ],
-                    'required' => ['high_c', 'low_c', 'rain_chance', 'condition', 'summary', 'source_url'],
-                    'additionalProperties' => false,
                 ],
             ],
-            'required' => ['forecast'],
+            'required' => ['forecasts'],
             'additionalProperties' => false,
         ];
     }
@@ -216,12 +273,15 @@ class WeatherProvider
     private function prompt(): string
     {
         return <<<'PROMPT'
-        You report the weather for a place on a date.
+        You report the weather for a place on a list of dates.
 
-        You will be given a destination and a date. Look up the
-        forecast for that place and date and answer with it.
+        You will be given a destination and its dates. Look up one
+        forecast that covers them — a page with several days on it is
+        best — and answer with one entry for each date you found.
 
         Rules:
+        - `date` is the date of the entry, written as it was given to you.
+          Leave out a date you found no forecast for.
         - Only report a forecast you actually found. Never invent a
           temperature, a condition or a chance of rain.
         - `high_c` and `low_c` are in degrees Celsius.

@@ -1,11 +1,13 @@
 <script setup>
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
+import AppIcon from '@/Components/AppIcon.vue';
 import UserAvatar from '@/Components/UserAvatar.vue';
 import ChatPoll from '@/Components/ChatPoll.vue';
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useConversation } from '@/Composables/useConversation';
 import { useChatPhotos } from '@/Composables/useChatPhotos';
+import { avatarColor } from '@/Composables/avatarColors';
 import { CONVERSATION_GROUP } from '@/Composables/conversationStatus';
 import { formatTime } from '@/Composables/useTimeFormatting';
 
@@ -473,15 +475,30 @@ function leave() {
     >
         <template #header>
             <!-- The heading sits on the same column as the messages
-                 below it, so the room's name is over the conversation
-                 and not off to one side. -->
-            <div class="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-4">
-                <div class="min-w-0">
-                    <h2 class="truncate text-xl font-semibold leading-tight text-ink">
-                        {{ conversation.name }}
-                    </h2>
+                 below it. On a phone it is the top bar: the way back, who
+                 the room is with, and the room's own buttons. -->
+            <div class="flex items-center gap-2">
+                <Link
+                    :href="route('chat.index')"
+                    class="-ml-2 flex size-10 shrink-0 items-center justify-center rounded-full text-brand-600 hover:bg-surface-sunken"
+                    aria-label="Back to chats"
+                >
+                    <AppIcon name="back" />
+                </Link>
 
-                    <p class="mt-1 text-sm text-ink-muted">
+                <UserAvatar
+                    :url="conversation.avatar_url"
+                    :initials="conversation.initials ?? conversation.name?.slice(0, 2)"
+                    :name="conversation.name"
+                    :tone="avatarColor(conversation.id)"
+                />
+
+                <div class="min-w-0 flex-1">
+                    <h1 class="truncate text-[17px] font-semibold leading-tight text-ink">
+                        {{ conversation.name }}
+                    </h1>
+
+                    <p class="truncate text-[13px] text-ink-muted">
                         <template v-if="conversation.type === CONVERSATION_GROUP">
                             {{ members.length }} in this group
                         </template>
@@ -492,43 +509,38 @@ function leave() {
                     </p>
                 </div>
 
-                <div class="flex items-center gap-2">
-                    <button
-                        type="button"
-                        class="btn-secondary px-3"
-                        @click="showMembers = ! showMembers"
-                    >
-                        Members
-                    </button>
+                <button
+                    type="button"
+                    :disabled="managing !== null"
+                    class="btn-ghost shrink-0 px-2 sm:px-3"
+                    @click="toggleMute"
+                >
+                    {{ managing === 'mute' ? 'Saving…' : (conversation.muted ? 'Unmute' : 'Mute') }}
+                </button>
 
-                    <button
-                        type="button"
-                        :disabled="managing !== null"
-                        class="btn-secondary px-3"
-                        @click="toggleMute"
-                    >
-                        {{ managing === 'mute' ? 'Saving…' : (conversation.muted ? 'Unmute' : 'Mute') }}
-                    </button>
-
-                    <Link
-                        :href="route('chat.index')"
-                        class="btn-primary px-3"
-                    >
-                        Inbox
-                    </Link>
-                </div>
+                <button
+                    type="button"
+                    class="flex size-10 shrink-0 items-center justify-center rounded-full text-brand-600 hover:bg-surface-sunken"
+                    :class="showMembers ? 'bg-brand-50' : ''"
+                    :aria-expanded="showMembers"
+                    aria-label="Members"
+                    title="Members"
+                    @click="showMembers = ! showMembers"
+                >
+                    <AppIcon name="people" />
+                </button>
             </div>
         </template>
 
         <!-- On a phone the room fills the screen: the messages take the
              space that is left and the composer stays within reach of a
              thumb. On a desktop it sits in the page like everything else. -->
-        <div class="flex h-full min-h-0 flex-1 flex-col sm:py-8">
-            <div class="mx-auto flex w-full max-w-4xl min-h-0 flex-1 flex-col px-0 sm:px-6 lg:px-8">
+        <div class="flex h-full min-h-0 flex-1 flex-col md:py-4">
+            <div class="mx-auto flex w-full max-w-4xl min-h-0 flex-1 flex-col px-0 md:px-4 lg:px-6">
                 <!-- The member list, tucked above the messages. -->
                 <div
                     v-if="showMembers"
-                    class="mb-4 max-h-64 shrink-0 overflow-y-auto rounded-card border border-line bg-surface-card p-4 shadow-card"
+                    class="max-h-64 shrink-0 overflow-y-auto border-b border-line bg-surface-card p-4 md:mb-3 md:rounded-card md:border-0 md:shadow-card"
                 >
                     <div class="flex items-center justify-between gap-3">
                         <h3 class="font-medium text-ink">
@@ -622,7 +634,7 @@ function leave() {
                      screen. -->
                 <div
                     ref="scroller"
-                    class="min-h-0 flex-1 overflow-y-auto rounded-card border border-line bg-surface-card p-4 shadow-card"
+                    class="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-surface-card p-3 sm:p-4 md:rounded-t-card md:shadow-card"
                 >
                     <div
                         v-if="allMessages.length === 0"
@@ -633,7 +645,7 @@ function leave() {
                         </p>
                     </div>
 
-                    <ul v-else class="space-y-3">
+                    <ul v-else class="space-y-1.5">
                         <li
                             v-for="message in allMessages"
                             :key="message.id"
@@ -653,10 +665,10 @@ function leave() {
                             <!-- A plain text bubble. -->
                             <div
                                 v-else-if="! message.attachments?.length && ! message.meta?.poll"
-                                class="max-w-[75%] rounded-lg px-3 py-2"
+                                class="max-w-[75%] rounded-[1.15rem] px-3 py-2"
                                 :class="isMine(message)
                                     ? 'bg-brand-600 text-white'
-                                    : 'bg-surface-sunken text-ink'"
+                                    : 'bg-line text-ink'"
                             >
                                 <p
                                     v-if="! isMine(message) && conversation.type === CONVERSATION_GROUP"
@@ -665,7 +677,7 @@ function leave() {
                                     {{ message.sender?.name }}
                                 </p>
 
-                                <p class="whitespace-pre-line break-words text-sm">
+                                <p class="whitespace-pre-line break-words text-[15px] leading-5">
                                     {{ message.body }}
                                 </p>
 
@@ -744,7 +756,7 @@ function leave() {
 
                 <!-- The composer. -->
                 <form
-                    class="mt-4 flex shrink-0 flex-col gap-2 border-t border-line bg-surface-page py-3 sm:border-0 sm:bg-transparent sm:py-0"
+                    class="flex shrink-0 flex-col gap-2 bg-surface-card px-2 pb-[calc(0.5rem+env(safe-area-inset-bottom,0px))] pt-2 md:rounded-b-card md:px-3 md:shadow-card"
                     @submit.prevent="send"
                 >
                     <!-- The photos waiting to be posted. One row that
@@ -848,7 +860,7 @@ function leave() {
 
                         <button
                             type="button"
-                            class="inline-flex size-10 shrink-0 items-center justify-center rounded-lg border border-line bg-surface-card text-ink-muted transition-colors hover:bg-surface-sunken hover:text-ink"
+                            class="inline-flex size-10 shrink-0 items-center justify-center rounded-full text-brand-600 transition-colors hover:bg-surface-sunken"
                             :disabled="photoItems.length >= 6"
                             aria-label="Add photos"
                             @click="fileInput?.click()"
@@ -860,7 +872,7 @@ function leave() {
 
                         <button
                             type="button"
-                            class="inline-flex size-10 shrink-0 items-center justify-center rounded-lg border border-line bg-surface-card text-ink-muted transition-colors hover:bg-surface-sunken hover:text-ink"
+                            class="inline-flex size-10 shrink-0 items-center justify-center rounded-full text-brand-600 transition-colors hover:bg-surface-sunken"
                             :aria-pressed="showPoll"
                             aria-label="Add a poll"
                             @click="showPoll = ! showPoll"
@@ -875,16 +887,18 @@ function leave() {
                             type="text"
                             maxlength="2000"
                             placeholder="Write a message…"
-                            class="input flex-1"
+                            class="h-10 min-w-0 flex-1 rounded-full border-0 bg-surface-sunken px-4 text-base text-ink placeholder:text-ink-muted focus:outline-none focus:ring-2 focus:ring-brand-500 sm:text-[15px]"
+                            aria-label="Message"
                             @input="onInput"
                         >
 
                         <button
                             type="submit"
                             :disabled="sending || ! canSend"
-                            class="btn-primary px-4"
+                            class="inline-flex size-10 shrink-0 items-center justify-center rounded-full text-brand-600 transition-colors hover:bg-surface-sunken disabled:text-ink-faint"
+                            :aria-label="sending ? 'Sending' : 'Send'"
                         >
-                            {{ sending ? 'Sending…' : 'Send' }}
+                            <AppIcon name="send" />
                         </button>
                     </div>
                 </form>

@@ -58,6 +58,11 @@ class TourPlanRequest extends FormRequest
             'visibility' => ['nullable', Rule::in(TourPlan::VISIBILITIES)],
             'trip_type' => ['nullable', Rule::in(TourPlan::TYPES)],
 
+            // The ids of the saved photos the person took off. Anything
+            // not named here stays where it is.
+            'remove_photos' => ['nullable', 'array'],
+            'remove_photos.*' => ['integer'],
+
             'photos' => ['nullable', 'array', 'max:'.$this->photoLimit()],
             'photos.*' => [
                 'image',
@@ -309,6 +314,7 @@ class TourPlanRequest extends FormRequest
         return $this->safe()->except([
             'cover_image',
             'photos',
+            'remove_photos',
             'checklist',
             'itinerary',
             'places',

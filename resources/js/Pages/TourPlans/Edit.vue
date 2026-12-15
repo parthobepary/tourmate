@@ -35,8 +35,8 @@ defineProps({
         default: () => [],
     },
     tripTypes: {
-        type: Array,
-        default: () => [],
+        type: Object,
+        default: () => ({}),
     },
     // The trip's existing sections, so the composer starts filled in.
     content: {

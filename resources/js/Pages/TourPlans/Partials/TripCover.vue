@@ -1,4 +1,5 @@
 <script setup>
+import { avatarColor } from '@/Composables/avatarColors';
 import { computed } from 'vue';
 
 const props = defineProps({
@@ -44,12 +45,18 @@ const lines = computed(() => {
 
     return [parts[0], parts.slice(1).join(', ')];
 });
+
+// A trip with no photo gets a colour of its own, taken from its
+// destination, so a page of them does not read as one blank block.
+const tone = computed(() => avatarColor(
+    [...(props.placeholder ?? '')].reduce((sum, letter) => sum + letter.charCodeAt(0), 0),
+));
 </script>
 
 <template>
     <div
         v-if="coverUrl"
-        class="aspect-[3/2] w-full overflow-hidden bg-surface-sunken"
+        class="aspect-[2/1] w-full overflow-hidden bg-surface-sunken"
     >
         <img
             :src="coverUrl"
@@ -64,13 +71,14 @@ const lines = computed(() => {
          long orange stripe. -->
     <div
         v-else
-        class="relative flex aspect-[3/2] w-full items-end overflow-hidden bg-gradient-to-br from-brand-50 via-brand-50/40 to-surface-sunken"
+        class="relative flex w-full items-end overflow-hidden"
+        :class="[tone.bg, compact ? 'aspect-[2/1]' : 'h-40 sm:h-56']"
     >
         <!-- A faint compass rose, the app's own mark, tucked into the
              corner. It is deliberately small and low-contrast: it is a
              texture on the card, not a picture of one. -->
         <svg
-            class="absolute -right-3 -top-4 size-20 text-brand-600/[0.07] sm:-right-4 sm:-top-6 sm:size-24"
+            class="absolute -right-3 -top-4 size-20 text-white/20 sm:-right-4 sm:-top-6 sm:size-24"
             fill="currentColor"
             viewBox="0 0 24 24"
             aria-hidden="true"
@@ -81,7 +89,7 @@ const lines = computed(() => {
         <!-- A smaller mark lower down, so the corner does not look
              lopsided on a wide card. -->
         <svg
-            class="absolute right-6 top-16 size-6 text-brand-600/[0.06]"
+            class="absolute right-6 top-16 size-6 text-white/20"
             fill="currentColor"
             viewBox="0 0 24 24"
             aria-hidden="true"
@@ -90,15 +98,15 @@ const lines = computed(() => {
         </svg>
 
         <div
-            class="relative w-full p-4 sm:p-5"
+            class="relative w-full bg-gradient-to-t from-black/50 to-transparent p-4"
         >
             <p
                 v-for="(line, index) in lines"
                 :key="index"
-                class="font-semibold leading-tight text-brand-800/80"
+                class="font-bold leading-tight text-white"
                 :class="[
                     compact ? 'text-base' : 'text-2xl',
-                    index === 0 ? '' : 'mt-0.5 text-ink-muted',
+                    index === 0 ? '' : 'mt-0.5 font-medium opacity-90',
                 ]"
             >
                 {{ line }}

@@ -1,5 +1,6 @@
 <script setup>
-import { Link, useForm } from '@inertiajs/vue3';
+import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
+import { Head, Link, useForm } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import EmptyState from '@/Components/EmptyState.vue';
 import PaginationLinks from '@/Components/PaginationLinks.vue';
@@ -106,199 +107,203 @@ function statusLabel(event) {
 </script>
 
 <template>
-    <div class="page-gutter page-body">
-        <div class="mx-auto max-w-3xl">
-            <div class="mb-6 flex flex-wrap items-start justify-between gap-3">
-                <div>
-                    <h1 class="page-title">Your subscription</h1>
+    <Head title="Your subscription" />
 
-                    <p class="mt-1 text-sm text-ink-muted">
-                        What you are on, and everything that has been
-                        charged.
-                    </p>
-                </div>
-
-                <Link :href="route('pricing.index')" class="btn-secondary">
-                    See all plans
-                </Link>
-            </div>
-
-            <!-- The plan. -->
-            <div class="card p-5">
-                <div class="flex flex-wrap items-start justify-between gap-3">
+    <AuthenticatedLayout>
+        <div class="page-gutter page-body">
+            <div class="mx-auto max-w-3xl">
+                <div class="mb-6 flex flex-wrap items-start justify-between gap-3">
                     <div>
-                        <p class="section-title">
-                            {{ plan?.name ?? 'Free' }}
-                        </p>
+                        <h1 class="page-title">Your subscription</h1>
 
                         <p class="mt-1 text-sm text-ink-muted">
-                            <template v-if="subscription">
-                                {{ subscription.status_label }}
-                            </template>
-                            <template v-else>
-                                You are on the free plan. You have not
-                                paid for anything.
-                            </template>
+                            What you are on, and everything that has been
+                            charged.
                         </p>
                     </div>
 
-                    <span
-                        v-if="entitlements.is_premium"
-                        class="pill bg-brand-50 text-brand-700 ring-brand-200"
-                    >
-                        Premium
-                    </span>
+                    <Link :href="route('pricing.index')" class="btn-secondary">
+                        See all plans
+                    </Link>
                 </div>
 
-                <dl
-                    v-if="subscription"
-                    class="mt-4 space-y-2 border-t border-line pt-4 text-sm"
-                >
-                    <div class="flex justify-between gap-3">
-                        <dt class="text-ink-muted">Started</dt>
-                        <dd class="font-medium text-ink">
-                            {{ subscription.starts_at }}
-                        </dd>
+                <!-- The plan. -->
+                <div class="card p-5">
+                    <div class="flex flex-wrap items-start justify-between gap-3">
+                        <div>
+                            <p class="section-title">
+                                {{ plan?.name ?? 'Free' }}
+                            </p>
+
+                            <p class="mt-1 text-sm text-ink-muted">
+                                <template v-if="subscription">
+                                    {{ subscription.status_label }}
+                                </template>
+                                <template v-else>
+                                    You are on the free plan. You have not
+                                    paid for anything.
+                                </template>
+                            </p>
+                        </div>
+
+                        <span
+                            v-if="entitlements.is_premium"
+                            class="pill bg-brand-50 text-brand-700 ring-brand-200"
+                        >
+                            Premium
+                        </span>
                     </div>
 
-                    <div class="flex justify-between gap-3">
-                        <dt class="text-ink-muted">
-                            {{ stillRunning ? 'Ends' : 'Ended' }}
-                        </dt>
-                        <dd class="font-medium text-ink">
-                            {{ subscription.ends_at ?? '—' }}
-                        </dd>
-                    </div>
-
-                    <div
-                        v-if="subscription.price"
-                        class="flex justify-between gap-3"
+                    <dl
+                        v-if="subscription"
+                        class="mt-4 space-y-2 border-t border-line pt-4 text-sm"
                     >
-                        <dt class="text-ink-muted">Price</dt>
-                        <dd class="font-medium text-ink">
-                            {{ subscription.currency }}
-                            {{ (subscription.price / 100).toFixed(2) }}
-                            <span class="font-normal text-ink-muted">
-                                per month
-                            </span>
-                        </dd>
-                    </div>
+                        <div class="flex justify-between gap-3">
+                            <dt class="text-ink-muted">Started</dt>
+                            <dd class="font-medium text-ink">
+                                {{ subscription.starts_at }}
+                            </dd>
+                        </div>
 
-                    <div
-                        v-if="subscription.grace_days_remaining !== null"
-                        class="flex justify-between gap-3"
-                    >
-                        <dt class="text-ink-muted">Days to fix the payment</dt>
-                        <dd class="font-medium text-danger-700">
-                            {{ subscription.grace_days_remaining }}
-                        </dd>
-                    </div>
-                </dl>
+                        <div class="flex justify-between gap-3">
+                            <dt class="text-ink-muted">
+                                {{ stillRunning ? 'Ends' : 'Ended' }}
+                            </dt>
+                            <dd class="font-medium text-ink">
+                                {{ subscription.ends_at ?? '—' }}
+                            </dd>
+                        </div>
 
-                <div class="mt-5 flex flex-wrap items-center gap-2">
-                    <button
-                        v-if="! entitlements.is_premium && trial_days > 0"
-                        type="button"
-                        class="btn-primary"
-                        :disabled="subscribeForm.processing"
-                        @click="subscribe('premium')"
-                    >
-                        Start the {{ trial_days }}-day trial
-                    </button>
+                        <div
+                            v-if="subscription.price"
+                            class="flex justify-between gap-3"
+                        >
+                            <dt class="text-ink-muted">Price</dt>
+                            <dd class="font-medium text-ink">
+                                {{ subscription.currency }}
+                                {{ (subscription.price / 100).toFixed(2) }}
+                                <span class="font-normal text-ink-muted">
+                                    per month
+                                </span>
+                            </dd>
+                        </div>
 
-                    <button
-                        v-if="subscription && ! subscription.is_cancelled"
-                        type="button"
-                        class="btn-secondary"
-                        :disabled="cancelForm.processing"
-                        @click="cancel"
-                    >
-                        Cancel subscription
-                    </button>
+                        <div
+                            v-if="subscription.grace_days_remaining !== null"
+                            class="flex justify-between gap-3"
+                        >
+                            <dt class="text-ink-muted">Days to fix the payment</dt>
+                            <dd class="font-medium text-danger-700">
+                                {{ subscription.grace_days_remaining }}
+                            </dd>
+                        </div>
+                    </dl>
 
-                    <p
-                        v-if="stillRunning"
-                        class="text-sm text-ink-muted"
-                    >
-                        You have cancelled, and Premium stays on until the
-                        period you paid for ends.
-                    </p>
+                    <div class="mt-5 flex flex-wrap items-center gap-2">
+                        <button
+                            v-if="! entitlements.is_premium && trial_days > 0"
+                            type="button"
+                            class="btn-primary"
+                            :disabled="subscribeForm.processing"
+                            @click="subscribe('premium')"
+                        >
+                            Start the {{ trial_days }}-day trial
+                        </button>
 
-                    <p
-                        v-else-if="subscription?.is_cancelled"
-                        class="text-sm text-ink-muted"
-                    >
-                        This subscription has ended.
-                    </p>
-                </div>
-            </div>
+                        <button
+                            v-if="subscription && ! subscription.is_cancelled"
+                            type="button"
+                            class="btn-secondary"
+                            :disabled="cancelForm.processing"
+                            @click="cancel"
+                        >
+                            Cancel subscription
+                        </button>
 
-            <!-- The receipts. -->
-            <h2 class="section-title mt-8 mb-3">Receipts</h2>
-
-            <EmptyState
-                v-if="events.data.length === 0"
-                title="Nothing charged yet"
-                description="Every payment and every change to your subscription is written down here."
-            >
-                <template #icon>
-                    <svg
-                        class="h-5 w-5"
-                        stroke="currentColor"
-                        fill="none"
-                        viewBox="0 0 24 24"
-                    >
-                        <path
-                            stroke-linecap="round"
-                            stroke-linejoin="round"
-                            stroke-width="2"
-                            d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
-                        />
-                    </svg>
-                </template>
-            </EmptyState>
-
-            <ul
-                v-else
-                class="divide-y divide-line overflow-hidden rounded-card border border-line bg-surface-card"
-            >
-                <li
-                    v-for="event in events.data"
-                    :key="event.id"
-                    class="flex items-start justify-between gap-3 p-4"
-                >
-                    <div class="min-w-0">
-                        <p class="text-sm font-semibold text-ink">
-                            {{ eventLabel(event) }}
-                        </p>
-
-                        <p class="mt-0.5 text-xs text-ink-muted">
-                            {{ event.created_at }}
-                            <span aria-hidden="true">·</span>
-                            {{ statusLabel(event) }}
+                        <p
+                            v-if="stillRunning"
+                            class="text-sm text-ink-muted"
+                        >
+                            You have cancelled, and Premium stays on until the
+                            period you paid for ends.
                         </p>
 
                         <p
-                            v-if="event.note"
-                            class="mt-1 text-xs text-ink-faint"
+                            v-else-if="subscription?.is_cancelled"
+                            class="text-sm text-ink-muted"
                         >
-                            {{ event.note }}
+                            This subscription has ended.
                         </p>
                     </div>
+                </div>
 
-                    <p
-                        v-if="amountLabel(event)"
-                        class="shrink-0 text-sm font-medium text-ink"
+                <!-- The receipts. -->
+                <h2 class="section-title mt-8 mb-3">Receipts</h2>
+
+                <EmptyState
+                    v-if="events.data.length === 0"
+                    title="Nothing charged yet"
+                    description="Every payment and every change to your subscription is written down here."
+                >
+                    <template #icon>
+                        <svg
+                            class="h-5 w-5"
+                            stroke="currentColor"
+                            fill="none"
+                            viewBox="0 0 24 24"
+                        >
+                            <path
+                                stroke-linecap="round"
+                                stroke-linejoin="round"
+                                stroke-width="2"
+                                d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
+                            />
+                        </svg>
+                    </template>
+                </EmptyState>
+
+                <ul
+                    v-else
+                    class="divide-y divide-line overflow-hidden rounded-card border border-line bg-surface-card"
+                >
+                    <li
+                        v-for="event in events.data"
+                        :key="event.id"
+                        class="flex items-start justify-between gap-3 p-4"
                     >
-                        {{ amountLabel(event) }}
-                    </p>
-                </li>
-            </ul>
+                        <div class="min-w-0">
+                            <p class="text-sm font-semibold text-ink">
+                                {{ eventLabel(event) }}
+                            </p>
 
-            <PaginationLinks
-                :paginator="events"
-                noun="billing events"
-            />
+                            <p class="mt-0.5 text-xs text-ink-muted">
+                                {{ event.created_at }}
+                                <span aria-hidden="true">·</span>
+                                {{ statusLabel(event) }}
+                            </p>
+
+                            <p
+                                v-if="event.note"
+                                class="mt-1 text-xs text-ink-faint"
+                            >
+                                {{ event.note }}
+                            </p>
+                        </div>
+
+                        <p
+                            v-if="amountLabel(event)"
+                            class="shrink-0 text-sm font-medium text-ink"
+                        >
+                            {{ amountLabel(event) }}
+                        </p>
+                    </li>
+                </ul>
+
+                <PaginationLinks
+                    :paginator="events"
+                    noun="billing events"
+                />
+            </div>
         </div>
-    </div>
+    </AuthenticatedLayout>
 </template>

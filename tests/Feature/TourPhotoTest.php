@@ -176,16 +176,22 @@ class TourPhotoTest extends TestCase
         $tour = TourPlan::first();
         $paths = $tour->photos->pluck('path')->all();
 
+        // An edit that says nothing about the photos leaves them alone.
         $this->actingAs($user)->patch("/tours/{$tour->slug}", $this->payload([
             'title' => $tour->title,
-            'photos' => [
-                UploadedFile::fake()->image('one.jpg'),
-            ],
         ]))->assertRedirect();
 
-        // The gallery is replaced, so the second photo's row and its file
-        // are both gone.
+        $this->assertDatabaseCount('tour_photos', 2);
+        Storage::disk('public')->assertExists($paths);
+
+        $this->actingAs($user)->patch("/tours/{$tour->slug}", $this->payload([
+            'title' => $tour->title,
+            'remove_photos' => [$tour->photos[1]->id],
+        ]))->assertRedirect();
+
+        // Only the photo that was taken off is gone, row and file.
         $this->assertDatabaseCount('tour_photos', 1);
+        Storage::disk('public')->assertExists($paths[0]);
         Storage::disk('public')->assertMissing($paths[1]);
     }
 }

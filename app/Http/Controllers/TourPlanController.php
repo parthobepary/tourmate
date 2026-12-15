@@ -464,8 +464,8 @@ class TourPlanController extends Controller
     /**
      * Store the photos that came with the form.
      *
-     * The gallery is replaced rather than merged, so removing a photo on
-     * the form removes it from the trip.
+     * Only the photos the person took off are removed. The ones already
+     * on the trip stay, and the new ones go after them.
      */
     private function storePhotos(
         TourPlanRequest $request,
@@ -473,15 +473,22 @@ class TourPlanController extends Controller
         StoreTourPhoto $storePhoto,
         CheckPlanLimit $checkLimit,
     ): void {
+        $removed = array_map('intval', (array) $request->input('remove_photos', []));
+
+        foreach ($tour->photos()->whereIn('id', $removed)->get() as $photo) {
+            $storePhoto->delete($photo->path);
+
+            $photo->delete();
+        }
+
         $files = $request->file('photos', []);
 
         if (! is_array($files)) {
             return;
         }
 
-        // The photos that are still there. The form sends the id of every
-        // photo it is keeping.
-        $keep = [];
+        $last = $tour->photos()->max('position');
+        $position = $last === null ? 0 : (int) $last + 1;
 
         foreach (array_values($files) as $index => $file) {
             // The plan's limit on photos per trip, checked on the
@@ -493,21 +500,10 @@ class TourPlanController extends Controller
 
             $path = $storePhoto($file);
 
-            $photo = $tour->photos()->create([
+            $tour->photos()->create([
                 'path' => $path,
-                'position' => $index,
+                'position' => $position + $index,
             ]);
-
-            $keep[] = $photo->id;
-        }
-
-        // Anything that was dropped is removed, along with its file.
-        foreach ($tour->photos()->get() as $photo) {
-            if (! in_array($photo->id, $keep, true)) {
-                $storePhoto->delete($photo->path);
-
-                $photo->delete();
-            }
         }
     }
 

@@ -143,7 +143,7 @@ class AppServiceProvider extends ServiceProvider
 
         // Liking a post is a single tap, so it is easy to tap a hundred
         // times. Sixty an hour is generous and still stops a script.
-        RateLimiter::for('likes', fn (Request $request) => Limit::perHour(60)
+        RateLimiter::for('likes', fn (Request $request) => Limit::perMinute(40)
             ->by($request->user()?->id ?: $request->ip())
             ->response(fn (Request $request, array $headers) => redirect()
                 ->back()

@@ -2,6 +2,7 @@
 import EmptyState from '@/Components/EmptyState.vue';
 import PaginationLinks from '@/Components/PaginationLinks.vue';
 import UserAvatar from '@/Components/UserAvatar.vue';
+import { avatarColor } from '@/Composables/avatarColors';
 import { Link } from '@inertiajs/vue3';
 
 defineProps({
@@ -53,7 +54,7 @@ function formatAmount(value) {
 </script>
 
 <template>
-    <div class="space-y-6">
+    <div class="space-y-4">
         <p v-if="travellers.total > 0" class="text-sm text-ink-muted">
             {{ travellers.total }}
             {{ travellers.total === 1 ? 'traveller' : 'travellers' }} to go with.
@@ -61,8 +62,7 @@ function formatAmount(value) {
 
         <div
             v-if="travellers.data.length === 0"
-            class="rounded-card border border-line bg-surface-card"
-        >
+            >
             <EmptyState
                 title="Nobody matches those filters"
                 description="Try widening the search — a different city, a different pace, or a different budget."
@@ -78,18 +78,19 @@ function formatAmount(value) {
 
         <div
             v-else
-            class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
+            class="grid gap-2 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3"
         >
             <article
                 v-for="traveller in travellers.data"
                 :key="traveller.id"
-                class="flex flex-col rounded-card border border-line bg-surface-card p-5 shadow-card transition-shadow hover:shadow-raised"
+                class="card flex flex-col p-4"
             >
                 <div class="flex items-start gap-3">
                     <UserAvatar
                         :url="traveller.avatar_url"
                         :initials="traveller.initials"
                         :name="traveller.name"
+                        :tone="avatarColor(traveller.id)"
                         size="lg"
                     />
 
@@ -99,7 +100,7 @@ function formatAmount(value) {
                                  needs a tap target a thumb can hit. -->
                             <Link
                                 :href="route('profile.show', traveller.id)"
-                                class="inline-flex min-h-[2rem] items-center hover:text-brand-800 hover:underline"
+                                class="inline-flex min-h-[2rem] items-center text-[17px] hover:underline"
                             >
                                 {{ traveller.name }}
                             </Link>
@@ -168,10 +169,10 @@ function formatAmount(value) {
                     </li>
                 </ul>
 
-                <div class="mt-5 border-t border-line pt-4">
+                <div class="mt-auto pt-4">
                     <Link
                         :href="route('profile.show', traveller.id)"
-                        class="inline-flex min-h-[2.5rem] items-center text-sm font-medium text-brand-700 hover:text-brand-800"
+                        class="btn w-full bg-brand-50 text-brand-700 hover:bg-brand-100"
                     >
                         View profile
                     </Link>

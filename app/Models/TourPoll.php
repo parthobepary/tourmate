@@ -153,7 +153,9 @@ class TourPoll extends Model
      */
     public function hasVoted(User $user): bool
     {
-        return $this->votes()->where('user_id', $user->id)->exists();
+        return $this->relationLoaded('votes')
+            ? $this->votes->contains('user_id', $user->id)
+            : $this->votes()->where('user_id', $user->id)->exists();
     }
 
     /**
@@ -163,9 +165,11 @@ class TourPoll extends Model
      */
     public function optionIdsVotedBy(User $user): array
     {
-        return $this->votes()
+        // The votes are read once for the page when they are loaded.
+        return ($this->relationLoaded('votes') ? $this->votes : $this->votes())
             ->where('user_id', $user->id)
             ->pluck('tour_poll_option_id')
+            ->values()
             ->map(fn (mixed $id): int => (int) $id)
             ->all();
     }
@@ -178,7 +182,9 @@ class TourPoll extends Model
      */
     public function participantCount(): int
     {
-        return $this->votes()->distinct()->count('user_id');
+        return $this->relationLoaded('votes')
+            ? $this->votes->unique('user_id')->count()
+            : $this->votes()->distinct()->count('user_id');
     }
 
     /**

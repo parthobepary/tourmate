@@ -1,6 +1,8 @@
 <script setup>
+import AppIcon from '@/Components/AppIcon.vue';
 import UserAvatar from '@/Components/UserAvatar.vue';
 import { Link, router, useForm } from '@inertiajs/vue3';
+import { timeAgo } from '@/Composables/useTimeAgo';
 import { computed, ref } from 'vue';
 
 /**
@@ -29,6 +31,10 @@ const form = useForm({
 });
 
 function reply() {
+    if (form.processing || ! form.body.trim()) {
+        return;
+    }
+
     form.post(route('posts.comments.store', props.postId), {
         preserveScroll: true,
         onSuccess: () => {
@@ -38,21 +44,12 @@ function reply() {
     });
 }
 
-const posted = computed(() => {
-    if (! props.comment.created_at) {
-        return '';
-    }
-
-    return new Date(props.comment.created_at).toLocaleDateString(undefined, {
-        day: 'numeric',
-        month: 'short',
-    });
-});
+const posted = computed(() => timeAgo(props.comment.created_at));
 </script>
 
 <template>
-    <div class="rounded-card border border-line bg-surface-card p-4">
-        <div class="flex gap-3">
+    <div>
+        <div class="flex items-start gap-2">
             <Link
                 :href="route('profile.show', comment.author?.id)"
                 class="shrink-0"
@@ -66,111 +63,98 @@ const posted = computed(() => {
             </Link>
 
             <div class="min-w-0 flex-1">
-                <p class="text-sm font-semibold text-ink">
-                    {{ comment.author?.name }}
+                <div class="w-fit max-w-full rounded-2xl bg-surface-sunken px-3 py-2">
+                    <Link
+                        :href="route('profile.show', comment.author?.id)"
+                        class="text-[13px] font-semibold text-ink hover:underline"
+                    >
+                        {{ comment.author?.name }}
+                    </Link>
 
-                    <span class="ml-1 text-xs font-normal text-ink-faint">
-                        {{ posted }}
-                    </span>
-                </p>
+                    <p class="whitespace-pre-line break-words text-[15px] leading-5 text-ink">{{ comment.body }}</p>
+                </div>
 
-                <p class="mt-1 whitespace-pre-line text-sm leading-relaxed text-ink">
-                    {{ comment.body }}
-                </p>
+                <div class="flex items-center gap-3 px-3 text-xs text-ink-muted">
+                    <span>{{ posted }}</span>
 
-                <div class="mt-1 flex items-center gap-4">
                     <button
                         v-if="canComment"
                         type="button"
-                        class="-ml-2 inline-flex min-h-[2rem] items-center rounded-lg px-2 text-xs font-medium text-ink-muted transition-colors hover:bg-surface-sunken hover:text-ink"
+                        class="inline-flex min-h-[1.75rem] items-center font-semibold hover:underline"
                         @click="replying = ! replying"
                     >
                         Reply
                     </button>
                 </div>
-
-                <!-- The reply box. -->
-                <form
-                    v-if="replying"
-                    class="mt-3"
-                    @submit.prevent="reply"
-                >
-                    <label
-                        :for="`reply-${comment.id}`"
-                        class="sr-only"
-                    >
-                        Reply
-                    </label>
-
-                    <textarea
-                        :id="`reply-${comment.id}`"
-                        v-model="form.body"
-                        rows="2"
-                        maxlength="2000"
-                        class="block w-full rounded-lg border border-line bg-surface-card px-3 py-2 text-sm text-ink shadow-sm placeholder:text-ink-faint focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
-                        placeholder="Write a reply…"
-                    />
-
-                    <p
-                        v-if="form.errors.body"
-                        class="mt-1 text-sm text-danger-600"
-                    >
-                        {{ form.errors.body }}
-                    </p>
-
-                    <div class="mt-2 flex justify-end gap-2">
-                        <button
-                            type="button"
-                            class="btn-secondary"
-                            @click="replying = false"
-                        >
-                            Cancel
-                        </button>
-
-                        <button
-                            type="submit"
-                            class="btn-primary"
-                            :disabled="form.processing"
-                        >
-                            Reply
-                        </button>
-                    </div>
-                </form>
             </div>
         </div>
 
-        <!-- The replies. -->
+        <!-- The replies, and the box to write one. -->
         <div
-            v-if="comment.replies?.length"
-            class="mt-4 space-y-4 border-l-2 border-line pl-4"
+            v-if="comment.replies?.length || replying"
+            class="ml-10 mt-1 space-y-2"
         >
             <div
-                v-for="reply in comment.replies"
-                :key="reply.id"
-                class="flex gap-3"
+                v-for="entry in comment.replies"
+                :key="entry.id"
+                class="flex items-start gap-2"
             >
                 <Link
-                    :href="route('profile.show', reply.author?.id)"
+                    :href="route('profile.show', entry.author?.id)"
                     class="shrink-0"
                 >
                     <UserAvatar
-                        :url="reply.author?.avatar_url"
-                        :initials="reply.author?.initials"
-                        :name="reply.author?.name"
+                        class="!size-6 !text-[9px]"
+                        :url="entry.author?.avatar_url"
+                        :initials="entry.author?.initials"
+                        :name="entry.author?.name"
                         size="sm"
                     />
                 </Link>
 
-                <div class="min-w-0 flex-1">
-                    <p class="text-sm font-semibold text-ink">
-                        {{ reply.author?.name }}
-                    </p>
+                <div class="min-w-0">
+                    <div class="w-fit max-w-full rounded-2xl bg-surface-sunken px-3 py-2">
+                        <p class="text-[13px] font-semibold text-ink">{{ entry.author?.name }}</p>
+                        <p class="whitespace-pre-line break-words text-[15px] leading-5 text-ink">{{ entry.body }}</p>
+                    </div>
 
-                    <p class="mt-1 whitespace-pre-line text-sm leading-relaxed text-ink">
-                        {{ reply.body }}
-                    </p>
+                    <p class="px-3 pt-0.5 text-xs text-ink-muted">{{ timeAgo(entry.created_at) }}</p>
                 </div>
             </div>
+
+            <form
+                v-if="replying"
+                @submit.prevent="reply"
+            >
+                <div class="flex items-end gap-1 rounded-2xl bg-surface-sunken pl-3 pr-1">
+                    <textarea
+                        :id="`reply-${comment.id}`"
+                        v-model="form.body"
+                        rows="1"
+                        maxlength="2000"
+                        class="comment-box"
+                        :placeholder="`Reply to ${comment.author?.name}…`"
+                        :aria-label="`Reply to ${comment.author?.name}`"
+                        @keydown.enter.exact.prevent="reply"
+                    />
+
+                    <button
+                        type="submit"
+                        class="flex size-9 shrink-0 items-center justify-center rounded-full text-brand-600 hover:bg-line disabled:text-ink-faint"
+                        aria-label="Send reply"
+                        :disabled="form.processing || ! form.body.trim()"
+                    >
+                        <AppIcon name="send" class="!size-5" />
+                    </button>
+                </div>
+
+                <p
+                    v-if="form.errors.body"
+                    class="mt-1 text-sm text-danger-600"
+                >
+                    {{ form.errors.body }}
+                </p>
+            </form>
         </div>
     </div>
 </template>

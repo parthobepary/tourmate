@@ -553,8 +553,8 @@ class TourPlan extends Model
 
             // A blocked person's trips do not appear, and the blocked
             // person does not see them either.
-            $inner->whereNotIn('user_id', $user->blockedIds());
-            $inner->whereNotIn('user_id', $user->blockerIds());
+            $inner->whereNotIn('user_id', $user->blockedIdsQuery());
+            $inner->whereNotIn('user_id', $user->blockerIdsQuery());
         });
     }
 

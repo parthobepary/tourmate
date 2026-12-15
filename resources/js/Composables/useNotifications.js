@@ -1,6 +1,14 @@
 import { onBeforeUnmount, onMounted, ref } from 'vue';
 import { usePage } from '@inertiajs/vue3';
 
+// The list is shared and outlives a page, so moving around the app does
+// not empty the bell and ask for everything again each time.
+const notifications = ref([]);
+const unreadCount = ref(0);
+const STALE_AFTER = 30_000;
+let loadedFor = null;
+let loadedAt = 0;
+
 /**
  * The person's notifications, read from the server.
  *
@@ -16,8 +24,6 @@ import { usePage } from '@inertiajs/vue3';
  * @returns {{notifications: import('vue').Ref<Array>, unreadCount: import('vue').Ref<number>, refresh: Function, markRead: Function, markAllRead: Function}}
  */
 export function useNotifications() {
-    const notifications = ref([]);
-    const unreadCount = ref(0);
     let channel = null;
 
     /**
@@ -43,6 +49,7 @@ export function useNotifications() {
 
             notifications.value = payload.notifications ?? [];
             unreadCount.value = payload.unread_count ?? 0;
+            loadedAt = Date.now();
         } catch {
             // A failed refresh leaves whatever is on screen alone. The
             // page still works; it is just a moment old.
@@ -102,9 +109,20 @@ export function useNotifications() {
     }
 
     onMounted(() => {
-        refresh();
-
         const userId = usePage().props.auth?.user?.id;
+
+        // Somebody else signed in on this tab: nothing of the last
+        // person's is kept.
+        if (loadedFor !== userId) {
+            loadedFor = userId;
+            loadedAt = 0;
+            notifications.value = [];
+            unreadCount.value = 0;
+        }
+
+        if (userId && Date.now() - loadedAt > STALE_AFTER) {
+            refresh();
+        }
 
         if (! window.Echo || ! userId) {
             return;

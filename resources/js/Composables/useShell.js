@@ -1,0 +1,57 @@
+import { router } from '@inertiajs/vue3';
+import { ref } from 'vue';
+
+// The state the top bar, the bottom bar and the menu share. It lives
+// outside the function, so every part of the shell reads the same one.
+const menuOpen = ref(false);
+const unreadNotifications = ref(0);
+
+// A page change closes the menu, however the change came about.
+router.on('navigate', () => {
+    menuOpen.value = false;
+});
+
+/**
+ * The shared state of the app's shell.
+ */
+export function useShell() {
+    return { menuOpen, unreadNotifications };
+}
+
+/**
+ * The sections of the app, in one list, so the side bar and the menu
+ * cannot drift apart.
+ *
+ * `tile` is the colour behind the icon.
+ *
+ * @param {object|null} user
+ */
+export function shellSections(user) {
+    const sections = [
+        { key: 'dashboard', label: 'Dashboard', icon: 'dashboard', route: 'dashboard', match: ['dashboard'], tile: 'bg-brand-600' },
+        { key: 'feed', label: 'Feed', icon: 'home', route: 'posts.index', match: ['posts.*'], tile: 'bg-sky-500' },
+        { key: 'trips', label: 'Trips', icon: 'trips', route: 'tours.index', match: ['tours.*'], tile: 'bg-emerald-500' },
+        { key: 'travellers', label: 'Travellers', icon: 'people', route: 'partners.index', match: ['partners.*'], tile: 'bg-indigo-500' },
+        { key: 'chat', label: 'Chat', icon: 'chat', route: 'chat.index', match: ['chat.*'], tile: 'bg-violet-500' },
+        { key: 'guides', label: 'Guides', icon: 'guide', route: 'guides.index', match: ['guides.*'], tile: 'bg-amber-500' },
+        { key: 'stay', label: 'Stay', icon: 'stay', route: 'accommodations.index', match: ['accommodations.*'], tile: 'bg-pink-500' },
+        { key: 'buses', label: 'Buses', icon: 'bus', route: 'buses.index', match: ['buses.*'], tile: 'bg-teal-500' },
+        { key: 'places', label: 'Places', icon: 'place', route: 'places.index', match: ['places.index', 'places.show'], tile: 'bg-rose-500' },
+        { key: 'saved', label: 'Saved places', icon: 'saved', route: 'places.saved.list', match: ['places.saved.list'], tile: 'bg-violet-600' },
+        { key: 'emergency', label: 'Emergency numbers', icon: 'emergency', route: 'emergency.index', match: ['emergency.*'], tile: 'bg-danger-600' },
+        { key: 'subscription', label: 'Subscription', icon: 'star', route: 'billing.subscription', match: ['billing.*', 'pricing.*'], tile: 'bg-amber-600' },
+    ];
+
+    if (['moderator', 'admin'].includes(user?.role)) {
+        sections.push({ key: 'moderation', label: 'Moderation', icon: 'shield', route: 'moderation.reports', match: ['moderation.*'], tile: 'bg-ink-muted' });
+    }
+
+    return sections;
+}
+
+/**
+ * Whether a section is the one that is open.
+ */
+export function isCurrent(section) {
+    return section.match.some((name) => route().current(name));
+}

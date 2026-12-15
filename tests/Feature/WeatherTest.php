@@ -32,7 +32,10 @@ class WeatherTest extends TestCase
         return [
             'content' => [[
                 'type' => 'text',
-                'text' => json_encode(['forecast' => $forecast]),
+                'text' => json_encode(['forecasts' => array_map(
+                    fn (int $day): array => ['date' => today()->addDays($day)->toDateString(), ...$forecast],
+                    range(0, 6),
+                )]),
             ]],
         ];
     }
@@ -58,17 +61,28 @@ class WeatherTest extends TestCase
         ];
     }
 
+    /**
+     * Open the page, and then fetch the forecasts the way the browser
+     * does: they are sent after the page, so it opens at once.
+     */
+    private function forecasts(?\Closure $check = null, string $url = '/weather?destination=Sreemangal'): void
+    {
+        $this->get($url)
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->component('Weather/Show')
+                ->where('destination', 'Sreemangal')
+                ->missing('forecasts')
+                ->loadDeferredProps($check ?? fn ($reload) => $reload->has('forecasts')));
+    }
+
     public function test_guests_can_see_the_weather_for_a_destination(): void
     {
         Http::fake([
             'api.anthropic.com/*' => Http::response($this->answer($this->providerForecast())),
         ]);
 
-        $this->get('/weather?destination=Sreemangal')
-            ->assertOk()
-            ->assertInertia(fn ($page) => $page
-                ->component('Weather/Show')
-                ->where('destination', 'Sreemangal')
+        $this->forecasts(fn ($page) => $page
                 ->has('forecasts', 7)
                 ->where('forecasts.0.high_c', 28.5)
                 ->where('forecasts.0.condition', 'Light rain')
@@ -83,7 +97,7 @@ class WeatherTest extends TestCase
             'api.anthropic.com/*' => Http::response($this->answer($this->providerForecast())),
         ]);
 
-        $this->get('/weather?destination=Sreemangal')->assertOk();
+        $this->forecasts();
 
         $this->assertDatabaseHas('weather_reports', [
             'destination' => 'Sreemangal',
@@ -109,9 +123,7 @@ class WeatherTest extends TestCase
             ))),
         ]);
 
-        $this->get('/weather?destination=Sreemangal')
-            ->assertOk()
-            ->assertInertia(fn ($page) => $page->has('forecasts', 0));
+        $this->forecasts(fn ($page) => $page->has('forecasts', 0));
 
         $this->assertDatabaseCount('weather_reports', 0);
     }
@@ -129,9 +141,7 @@ class WeatherTest extends TestCase
             ])),
         ]);
 
-        $this->get('/weather?destination=Sreemangal')
-            ->assertOk()
-            ->assertInertia(fn ($page) => $page->has('forecasts', 0));
+        $this->forecasts(fn ($page) => $page->has('forecasts', 0));
 
         $this->assertDatabaseCount('weather_reports', 0);
     }
@@ -144,7 +154,7 @@ class WeatherTest extends TestCase
             ))),
         ]);
 
-        $this->get('/weather?destination=Sreemangal')->assertOk();
+        $this->forecasts();
 
         $report = WeatherReport::query()->firstOrFail();
 
@@ -173,9 +183,7 @@ class WeatherTest extends TestCase
         // The provider is not even asked, because we already have one.
         Http::preventStrayRequests();
 
-        $this->get('/weather?destination=Sreemangal')
-            ->assertOk()
-            ->assertInertia(fn ($page) => $page
+        $this->forecasts(fn ($page) => $page
                 ->has('forecasts', 1)
                 ->where('forecasts.0.is_fresh', false)
                 ->where('forecasts.0.freshness', 'Checked yesterday')
@@ -188,11 +196,11 @@ class WeatherTest extends TestCase
             'api.anthropic.com/*' => Http::response($this->answer($this->providerForecast())),
         ]);
 
-        $this->get('/weather?destination=Sreemangal')->assertOk();
-        $this->get('/weather?destination=Sreemangal')->assertOk();
+        $this->forecasts();
+        $this->forecasts();
 
-        // Once for today, and once for tomorrow — the run is seven days.
-        $this->assertLessThanOrEqual(7, Http::recorded()->count());
+        // The whole week is one question, and it is asked once.
+        $this->assertCount(1, Http::recorded());
     }
 
     public function test_without_a_key_there_is_no_forecast_and_no_crash(): void
@@ -201,12 +209,7 @@ class WeatherTest extends TestCase
 
         Http::preventStrayRequests();
 
-        $this->get('/weather?destination=Sreemangal')
-            ->assertOk()
-            ->assertInertia(fn ($page) => $page
-                ->has('forecasts', 0)
-                ->has('limitations.notes')
-            );
+        $this->forecasts(fn ($page) => $page->has('forecasts', 0));
     }
 
     public function test_the_page_says_what_the_forecast_cannot_do(): void
@@ -235,14 +238,10 @@ class WeatherTest extends TestCase
             'api.anthropic.com/*' => Http::response($this->answer($this->providerForecast())),
         ]);
 
-        $this->actingAs($user)
-            ->get('/tours/'.$tour->slug.'/weather')
-            ->assertOk()
-            ->assertInertia(fn ($page) => $page
-                ->component('Weather/Show')
-                ->where('destination', 'Sreemangal')
-                ->has('forecasts', 7)
-            );
+        $this->actingAs($user)->forecasts(
+            fn ($page) => $page->has('forecasts', 7),
+            '/tours/'.$tour->slug.'/weather',
+        );
     }
 
     public function test_a_trip_nobody_may_see_has_no_weather(): void
@@ -263,5 +262,31 @@ class WeatherTest extends TestCase
         $this->actingAs($other)
             ->get('/tours/'.$tour->slug.'/weather')
             ->assertNotFound();
+    }
+
+    public function test_days_gone_by_or_too_far_away_are_not_asked_about(): void
+    {
+        Http::fake();
+
+        foreach ([today()->subMonth(), today()->addMonths(2)] as $date) {
+            $this->forecasts(
+                fn ($page) => $page->has('forecasts', 0),
+                '/weather?destination=Sreemangal&date='.$date->toDateString(),
+            );
+        }
+
+        Http::assertNothingSent();
+    }
+
+    public function test_one_visitor_cannot_keep_the_provider_busy(): void
+    {
+        Http::fake(['api.anthropic.com/*' => Http::response($this->answer($this->providerForecast()))]);
+
+        for ($n = 0; $n < 12; $n++) {
+            $this->get('/weather?destination=Place'.$n)
+                ->assertInertia(fn ($page) => $page->loadDeferredProps(fn ($reload) => $reload->has('forecasts')));
+        }
+
+        $this->assertCount(10, Http::recorded());
     }
 }

@@ -21,49 +21,30 @@ class FindWeather
     ) {}
 
     /**
-     * The forecast for a destination on a date.
-     *
-     * @return WeatherReport|null
-     */
-    public function handle(string $destination, CarbonImmutable|string $date): ?WeatherReport
-    {
-        $destination = trim($destination);
-
-        if ($destination === '') {
-            return null;
-        }
-
-        return $this->provider->forecast($destination, $date);
-    }
-
-    /**
      * The forecasts for a run of days, starting on a date.
      *
      * A day the provider cannot answer for is simply missing from the
-     * list — it is never filled in with a guess.
+     * list — it is never filled in with a guess. A day that has passed,
+     * or one too far away to have a forecast, is not asked about.
      *
      * @return list<WeatherReport>
      */
-    public function handleRange(string $destination, CarbonImmutable|string $start, int $days = 7): array
+    public function handleRange(string $destination, CarbonImmutable|string $start, int $days = 7, ?string $asker = null): array
     {
-        $start = $start instanceof CarbonImmutable
-            ? $start->startOfDay()
-            : CarbonImmutable::parse($start)->startOfDay();
+        $start = ($start instanceof CarbonImmutable ? $start : CarbonImmutable::parse($start))->startOfDay();
 
-        $days = max(1, min($days, WeatherReport::MAX_DAYS_AHEAD));
+        $today = CarbonImmutable::today();
+        $last = $today->addDays(WeatherReport::MAX_DAYS_AHEAD);
+        $dates = [];
 
-        $reports = [];
-
-        for ($offset = 0; $offset < $days; $offset++) {
+        for ($offset = 0; $offset < max(1, min($days, WeatherReport::MAX_DAYS_AHEAD)); $offset++) {
             $date = $start->addDays($offset);
 
-            $report = $this->handle($destination, $date);
-
-            if ($report !== null) {
-                $reports[] = $report;
+            if ($date->betweenIncluded($today, $last)) {
+                $dates[] = $date->toDateString();
             }
         }
 
-        return $reports;
+        return $this->provider->forecasts($destination, $dates, $asker);
     }
 }

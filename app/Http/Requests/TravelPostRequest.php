@@ -30,6 +30,11 @@ class TravelPostRequest extends FormRequest
             'visibility' => ['required', 'string', Rule::in(TravelPost::VISIBILITIES)],
             'tour_plan_id' => ['nullable', 'integer', Rule::exists('tour_plans', 'id')],
 
+            // The ids of the saved photos the person took off. Anything
+            // not named here stays where it is.
+            'remove_photos' => ['nullable', 'array'],
+            'remove_photos.*' => ['integer'],
+
             'photos' => ['nullable', 'array', 'max:9'],
             'photos.*' => [
                 'image',
@@ -72,7 +77,7 @@ class TravelPostRequest extends FormRequest
      */
     public function postData(): array
     {
-        return $this->safe()->except(['_method', 'photos']);
+        return $this->safe()->except(['_method', 'photos', 'remove_photos']);
     }
 
     /**
