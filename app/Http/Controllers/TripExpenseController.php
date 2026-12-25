@@ -2,10 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\BroadcastToRoom;
 use App\Actions\StoreExpenseReceipt;
 use App\Events\TripContentUpdated;
 use App\Http\Requests\TripExpenseRequest;
 use App\Models\TourPlan;
+use App\Models\TripContribution;
 use App\Models\TripExpense;
 use App\Models\User;
 use App\Support\ExpenseBalance;
@@ -77,7 +79,17 @@ class TripExpenseController extends Controller
             ->with('participants')
             ->get();
 
-        $balance = ExpenseBalance::fromExpenses($all, $currency);
+        // The fund is the other half of the book, and like the balances
+        // it is read whole: what the group put in does not change
+        // because the expense list is filtered.
+        $contributions = TripContribution::query()
+            ->where('tour_plan_id', $tour->id)
+            ->with(['contributor:id,name,avatar', 'recorder:id,name,avatar'])
+            ->orderByDesc('paid_on')
+            ->orderByDesc('id')
+            ->get();
+
+        $balance = ExpenseBalance::fromExpenses($all, $currency, $contributions);
 
         $members = $this->members($tour);
 
@@ -97,6 +109,20 @@ class TripExpenseController extends Controller
                 'total_display' => Money::display($balance->total(), $currency),
                 'currency' => $currency,
             ],
+            'spending' => $this->spendingByCategory($all, $currency),
+            'fund' => [
+                'collected' => $balance->collected(),
+                'collected_display' => Money::display($balance->collected(), $currency),
+                'spent_from_fund' => $balance->spentFromFund(),
+                'spent_from_fund_display' => Money::display($balance->spentFromFund(), $currency),
+                'in_hand' => $balance->inHand(),
+                'in_hand_display' => Money::display($balance->inHand(), $currency),
+                'is_overdrawn' => $balance->inHand() < 0,
+            ],
+            'contributions' => $contributions->map(
+                fn (TripContribution $contribution): array => $contribution->toListArray()
+            )->all(),
+            'methods' => TripContribution::METHODS,
             'categories' => TripExpense::CATEGORIES,
             'members' => $members->map(fn (User $member): array => [
                 ...$member->toSummaryArray(),
@@ -252,7 +278,7 @@ class TripExpenseController extends Controller
             ->get();
 
         $rows = [
-            ['Date', 'Title', 'Category', 'Amount', 'Currency', 'Paid by', 'Split between'],
+            ['Date', 'Title', 'Category', 'Amount', 'Currency', 'Paid from', 'Paid by', 'Split between'],
         ];
 
         foreach ($expenses as $expense) {
@@ -262,11 +288,44 @@ class TripExpenseController extends Controller
                 $expense->category,
                 Money::format($expense->amount, $currency),
                 $currency,
+                // Where the money came from. Without this column the
+                // spreadsheet cannot tell a group's own pot from one
+                // person's pocket, and the balances look unexplainable.
+                $expense->paid_from_fund ? 'Group fund' : 'Own pocket',
                 $expense->payer?->name,
                 $expense->participants->map(
                     fn ($participant): string => $participant->user?->name.' ('.Money::format($participant->share, $currency).')'
                 )->implode('; '),
             ];
+        }
+
+        // The fund follows as its own block. A record of the trip's money
+        // that showed only the spending would be half a book.
+        $contributions = TripContribution::query()
+            ->where('tour_plan_id', $tour->id)
+            ->with(['contributor:id,name', 'recorder:id,name'])
+            ->orderBy('paid_on')
+            ->get();
+
+        if ($contributions->isNotEmpty()) {
+            // A blank line between the two blocks. One empty field, not
+            // an empty array: fputcsv() will not take a row with no
+            // fields at all.
+            $rows[] = [''];
+            $rows[] = ['Money into the fund'];
+            $rows[] = ['Date', 'Who', 'How', 'Amount', 'Currency', 'Recorded by', 'Note'];
+
+            foreach ($contributions as $contribution) {
+                $rows[] = [
+                    $contribution->paid_on?->toDateString(),
+                    $contribution->contributor?->name,
+                    $contribution->method,
+                    Money::format($contribution->amount, $currency),
+                    $currency,
+                    $contribution->recorder?->name,
+                    $contribution->note,
+                ];
+            }
         }
 
         $handle = fopen('php://temp', 'r+');
@@ -345,12 +404,18 @@ class TripExpenseController extends Controller
         $balances = $balance->balances();
 
         return $members->map(function (User $member) use ($balances, $currency): array {
-            $entry = $balances[$member->id] ?? ['pay' => 0, 'share' => 0, 'net' => 0];
+            $entry = $balances[$member->id] ?? ['pay' => 0, 'pocket' => 0, 'contributed' => 0, 'share' => 0, 'net' => 0];
 
             return [
                 'user' => [...$member->toSummaryArray(), 'city' => $member->city],
                 'paid' => $entry['pay'],
                 'paid_display' => Money::display($entry['pay'], $currency),
+                // The two routes money comes in by, so the page can say
+                // where somebody's credit came from.
+                'pocket' => $entry['pocket'],
+                'pocket_display' => Money::display($entry['pocket'], $currency),
+                'contributed' => $entry['contributed'],
+                'contributed_display' => Money::display($entry['contributed'], $currency),
                 'share' => $entry['share'],
                 'share_display' => Money::display($entry['share'], $currency),
                 'net' => $entry['net'],
@@ -359,6 +424,48 @@ class TripExpenseController extends Controller
                 'status' => $entry['net'] > 0 ? 'owed' : ($entry['net'] < 0 ? 'owes' : 'settled'),
             ];
         })->values()->all();
+    }
+
+    /**
+     * What the trip spent under each heading.
+     *
+     * Like the balances, this counts **every** expense on the trip and
+     * not the filtered page. Where the money went is a fact about the
+     * trip; the filters are a way of looking at it.
+     *
+     * Only headings that were actually spent on appear. A row of zeroes
+     * teaches nobody anything, and six of them bury the two that matter.
+     *
+     * @param  Collection<int, TripExpense>  $expenses
+     * @return list<array<string, mixed>>
+     */
+    private function spendingByCategory(Collection $expenses, string $currency): array
+    {
+        $totals = [];
+        $counts = [];
+        $spent = 0;
+
+        foreach ($expenses as $expense) {
+            $category = (string) $expense->category;
+
+            $totals[$category] = ($totals[$category] ?? 0) + (int) $expense->amount;
+            $counts[$category] = ($counts[$category] ?? 0) + 1;
+            $spent += (int) $expense->amount;
+        }
+
+        // Biggest first: the heading the group should look at is the one
+        // the money actually went to.
+        arsort($totals);
+
+        return collect($totals)->map(fn (int $amount, string $category): array => [
+            'category' => $category,
+            'total' => $amount,
+            'total_display' => Money::display($amount, $currency),
+            'count' => $counts[$category],
+            // The share of the trip's spending, for the bar. A trip whose
+            // expenses all came to nothing would divide by zero.
+            'percent' => $spent > 0 ? round($amount / $spent * 100, 1) : 0.0,
+        ])->values()->all();
     }
 
     /**
@@ -432,7 +539,7 @@ class TripExpenseController extends Controller
     {
         $tour->loadMissing('expenses.participants.user');
 
-        (new \App\Actions\BroadcastToRoom())->handle(new TripContentUpdated(
+        (new BroadcastToRoom)->handle(new TripContentUpdated(
             $tour,
             'expenses',
             $tour->expenses->map(fn (TripExpense $expense): array => $expense->toListArray())->all(),

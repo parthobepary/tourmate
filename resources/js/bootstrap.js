@@ -17,12 +17,25 @@ const reverbScheme = String(import.meta.env.VITE_REVERB_SCHEME ?? 'https')
     .replace(/^["']|["']$/g, '')
     .trim();
 
-window.Echo = new Echo({
-    broadcaster: 'reverb',
-    key: import.meta.env.VITE_REVERB_APP_KEY,
-    wsHost: import.meta.env.VITE_REVERB_HOST,
-    wsPort: import.meta.env.VITE_REVERB_PORT ?? 80,
-    wssPort: import.meta.env.VITE_REVERB_PORT ?? 443,
-    forceTLS: reverbScheme === 'https',
-    enabledTransports: ['ws', 'wss'],
-});
+// Without a key there is no websocket to open, and Echo throws if it is
+// asked to start one anyway — which would take the whole page down with
+// it, before Inertia has mounted. Leaving window.Echo unset instead is
+// what every caller already checks for.
+const reverbKey = import.meta.env.VITE_REVERB_APP_KEY;
+
+if (reverbKey) {
+    window.Echo = new Echo({
+        broadcaster: 'reverb',
+        key: reverbKey,
+        wsHost: import.meta.env.VITE_REVERB_HOST,
+        wsPort: import.meta.env.VITE_REVERB_PORT ?? 80,
+        wssPort: import.meta.env.VITE_REVERB_PORT ?? 443,
+        forceTLS: reverbScheme === 'https',
+        enabledTransports: ['ws', 'wss'],
+    });
+} else {
+    console.warn(
+        'VITE_REVERB_APP_KEY is not set, so the live updates are off. ' +
+        'The pages still work; they just will not refresh on their own.'
+    );
+}

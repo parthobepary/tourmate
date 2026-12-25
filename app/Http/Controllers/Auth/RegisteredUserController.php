@@ -60,6 +60,9 @@ class RegisteredUserController extends Controller
 
         Auth::login($user);
 
-        return redirect(route('dashboard', absolute: false));
+        // Somebody who has just joined has no trips and no applications,
+        // so their own dashboard is an empty page. The feed shows them
+        // what the place is for.
+        return redirect(route('posts.index', absolute: false));
     }
 }

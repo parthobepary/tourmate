@@ -6,6 +6,9 @@ import Modal from '@/Components/Modal.vue';
 import PageHeader from '@/Components/PageHeader.vue';
 import UserAvatar from '@/Components/UserAvatar.vue';
 import BalancePanel from '@/Pages/TripExpenses/Partials/BalancePanel.vue';
+import SpendSummary from '@/Pages/TripExpenses/Partials/SpendSummary.vue';
+import FundPanel from '@/Pages/TripExpenses/Partials/FundPanel.vue';
+import ContributionForm from '@/Pages/TripExpenses/Partials/ContributionForm.vue';
 import ExpenseForm from '@/Pages/TripExpenses/Partials/ExpenseForm.vue';
 import { Head, Link, router } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
@@ -24,6 +27,13 @@ const props = defineProps({
     balances: { type: Array, default: () => [] },
     settlements: { type: Array, default: () => [] },
     totals: { type: Object, required: true },
+    // What the trip spent under each heading, biggest first.
+    spending: { type: Array, default: () => [] },
+    // The common fund: what came in, what went out of it, what is left.
+    fund: { type: Object, required: true },
+    contributions: { type: Array, default: () => [] },
+    // The ways money can be handed in, as the server names them.
+    methods: { type: Array, default: () => [] },
     categories: { type: Array, default: () => [] },
     members: { type: Array, default: () => [] },
     filters: { type: Object, required: true },
@@ -127,6 +137,53 @@ function receiptLabel(expense) {
     return expense.receipt_name ?? 'Receipt';
 }
 
+// ---------------------------------------------------------------------
+// The fund
+//
+// It is a second little ledger on the same page, so it keeps its own
+// modal state rather than sharing the expense form's.
+// ---------------------------------------------------------------------
+
+const showFundForm = ref(false);
+const editingContribution = ref(null);
+const removingContribution = ref(null);
+const deletingContribution = ref(false);
+
+function openFundCreate() {
+    editingContribution.value = null;
+    showFundForm.value = true;
+}
+
+function openFundEdit(contribution) {
+    editingContribution.value = contribution;
+    showFundForm.value = true;
+}
+
+function closeFundForm() {
+    showFundForm.value = false;
+    editingContribution.value = null;
+}
+
+function removeContribution() {
+    if (! removingContribution.value || deletingContribution.value) {
+        return;
+    }
+
+    deletingContribution.value = true;
+
+    router.delete(
+        route('tours.contributions.destroy', [props.tour.slug, removingContribution.value.id]),
+        {
+            preserveScroll: true,
+            preserveState: true,
+            onFinish: () => {
+                deletingContribution.value = false;
+                removingContribution.value = null;
+            },
+        },
+    );
+}
+
 const exportUrl = computed(() =>
     route('tours.expenses.export', props.tour.slug) +
     '?' +
@@ -175,12 +232,25 @@ const exportUrl = computed(() =>
             <div class="mx-auto max-w-6xl space-y-6 page-gutter">
                 <div class="grid gap-6 lg:grid-cols-3">
                     <!-- The money. -->
-                    <div class="lg:col-span-1">
+                    <div class="space-y-6 lg:col-span-1">
+                        <SpendSummary
+                            :total="totals.total_display"
+                            :currency="tour.currency"
+                            :spending="spending"
+                            :category-labels="categoryLabels"
+                        />
+
+                        <FundPanel
+                            :fund="fund"
+                            :contributions="contributions"
+                            @add="openFundCreate"
+                            @edit="openFundEdit"
+                            @remove="(row) => (removingContribution = row)"
+                        />
+
                         <BalancePanel
                             :balances="balances"
                             :settlements="settlements"
-                            :total="totals.total_display"
-                            :currency="tour.currency"
                         />
                     </div>
 
@@ -330,6 +400,13 @@ const exportUrl = computed(() =>
 
                                                 <span class="pill bg-surface-sunken text-ink-muted ring-line">
                                                     {{ categoryLabels[expense.category] ?? expense.category }}
+                                                </span>
+
+                                                <span
+                                                    v-if="expense.paid_from_fund"
+                                                    class="pill bg-brand-50 text-brand-700 ring-brand-100"
+                                                >
+                                                    From the fund
                                                 </span>
                                             </div>
 
@@ -540,6 +617,78 @@ const exportUrl = computed(() =>
                         @click="remove"
                     >
                         {{ deleting ? 'Removing…' : 'Remove expense' }}
+                    </button>
+                </div>
+            </div>
+        </Modal>
+
+        <!-- Recording or correcting money put into the fund. -->
+        <Modal
+            :show="showFundForm"
+            max-width="lg"
+            @close="closeFundForm"
+        >
+            <div class="p-6">
+                <h2 class="text-lg font-semibold text-ink">
+                    {{ editingContribution ? 'Change this contribution' : 'Money into the fund' }}
+                </h2>
+
+                <p class="mt-1 text-sm text-ink-muted">
+                    What somebody handed in, before it was spent. Mark an
+                    expense as paid from the fund to take money back out
+                    of it.
+                </p>
+
+                <div class="mt-5">
+                    <ContributionForm
+                        :tour-slug="tour.slug"
+                        :members="members"
+                        :methods="methods"
+                        :currency="tour.currency"
+                        :contribution="editingContribution"
+                        @cancelled="closeFundForm"
+                        @saved="closeFundForm"
+                    />
+                </div>
+            </div>
+        </Modal>
+
+        <!-- Striking a row from the fund. -->
+        <Modal
+            :show="removingContribution !== null"
+            max-width="md"
+            @close="removingContribution = null"
+        >
+            <div class="p-6">
+                <h2 class="text-lg font-semibold text-ink">
+                    Remove this contribution?
+                </h2>
+
+                <p
+                    v-if="removingContribution"
+                    class="mt-2 text-sm text-ink-muted"
+                >
+                    {{ removingContribution.contributor?.name }}'s
+                    {{ removingContribution.amount_display }} will be taken
+                    out of the fund and the balances will change.
+                </p>
+
+                <div class="mt-6 flex justify-end gap-3">
+                    <button
+                        type="button"
+                        class="btn-secondary"
+                        @click="removingContribution = null"
+                    >
+                        Cancel
+                    </button>
+
+                    <button
+                        type="button"
+                        class="btn-danger"
+                        :disabled="deletingContribution"
+                        @click="removeContribution"
+                    >
+                        {{ deletingContribution ? 'Removing…' : 'Remove it' }}
                     </button>
                 </div>
             </div>

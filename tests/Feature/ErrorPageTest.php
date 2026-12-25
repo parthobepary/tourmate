@@ -71,8 +71,15 @@ class ErrorPageTest extends TestCase
         // The page renders outside the Inertia app, so it has to bring
         // its own stylesheet. Without one it falls back to the browser's
         // default serif text and blue links.
-        $this->assertStringContainsString(
-            'resources/css/app.css',
+        //
+        // Vite writes the source path while the dev server is running and
+        // a hashed build asset once it is not. Both are a linked
+        // stylesheet, so either passes. Pinning the dev path alone made
+        // this fail whenever the app was served from a build — which is
+        // how it is served in production, the one place an error page
+        // really has to look right.
+        $this->assertMatchesRegularExpression(
+            '~<link[^>]+href="[^"]*(?:resources/css/app\.css|build/assets/[^"]+\.css)"~',
             $html,
             'The standalone error page must link the stylesheet.',
         );

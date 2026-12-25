@@ -3,7 +3,6 @@
 namespace App\Actions;
 
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Intervention\Image\Drivers\Gd\Driver;
 use Intervention\Image\Encoders\JpegEncoder;
@@ -17,8 +16,8 @@ class StoreChatPhoto
     public const MAX_WIDTH = 1400;
 
     /**
-     * Scale an uploaded photo down so it fits, store it on the public disk
-     * and return its path.
+     * Scale an uploaded photo down so it fits, keep it, and return the
+     * value to store.
      *
      * A chat photo is scaled, never cropped — cropping would cut off the
      * edges of a landscape shot.
@@ -29,20 +28,18 @@ class StoreChatPhoto
             ->decodePath($file->getPathname())
             ->scaleDown(width: self::MAX_WIDTH);
 
-        $path = 'chat-photos/'.Str::uuid()->toString().'.jpg';
-
-        Storage::disk('public')->put($path, (string) $image->encode(new JpegEncoder(quality: 85)));
-
-        return $path;
+        return (new KeepImage)(
+            (string) $image->encode(new JpegEncoder(quality: 85)),
+            'chat-photos',
+            Str::uuid()->toString().'.jpg',
+        );
     }
 
     /**
-     * Remove a stored photo from the public disk.
+     * Remove a stored photo.
      */
     public function delete(?string $path): void
     {
-        if ($path !== null && $path !== '') {
-            Storage::disk('public')->delete($path);
-        }
+        (new KeepImage)->delete($path);
     }
 }

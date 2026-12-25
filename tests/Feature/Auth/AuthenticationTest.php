@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Auth;
 
+use App\Models\TourPlan;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -27,7 +28,7 @@ class AuthenticationTest extends TestCase
         ]);
 
         $this->assertAuthenticated();
-        $response->assertRedirect(route('dashboard', absolute: false));
+        $response->assertRedirect(route('posts.index', absolute: false));
     }
 
     public function test_users_can_log_in_with_their_phone(): void
@@ -91,5 +92,33 @@ class AuthenticationTest extends TestCase
 
         $this->assertGuest();
         $response->assertRedirect('/');
+    }
+
+    public function test_somebody_already_signed_in_is_sent_to_the_feed(): void
+    {
+        // Laravel's own default for this looks for a route named
+        // "dashboard" and finds one, so without an override the three
+        // ways in disagree: signing in goes to the feed, but opening
+        // /login while already signed in goes somewhere else.
+        $user = User::factory()->create();
+
+        $this->actingAs($user)->get('/login')->assertRedirect(route('posts.index'));
+        $this->actingAs($user)->get('/register')->assertRedirect(route('posts.index'));
+    }
+
+    public function test_signing_in_still_honours_where_somebody_was_going(): void
+    {
+        // The feed is only the fallback. Somebody who followed a link to
+        // a trip's expenses and was asked to sign in should land on the
+        // expenses, not be dumped on the feed having lost their place.
+        $user = User::factory()->create();
+        $tour = TourPlan::factory()->create(['user_id' => $user->id]);
+
+        $this->get("/tours/{$tour->slug}/expenses")->assertRedirect('/login');
+
+        $this->post('/login', [
+            'email' => $user->email,
+            'password' => 'password',
+        ])->assertRedirect("/tours/{$tour->slug}/expenses");
     }
 }

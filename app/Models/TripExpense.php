@@ -4,8 +4,8 @@ namespace App\Models;
 
 use App\Support\Money;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -18,6 +18,7 @@ use Illuminate\Support\Facades\Storage;
     'title',
     'amount',
     'currency',
+    'paid_from_fund',
     'category',
     'spent_on',
     'note',
@@ -62,6 +63,7 @@ class TripExpense extends Model
     {
         return [
             'amount' => 'integer',
+            'paid_from_fund' => 'boolean',
             'spent_on' => 'date',
             'receipt_size' => 'integer',
         ];
@@ -133,8 +135,13 @@ class TripExpense extends Model
             'title' => $this->title,
             'amount' => $this->amount,
             'amount_display' => $this->formattedAmount(),
+            // The amount a form field can hold. `amount_display` carries
+            // a symbol and thousands separators, which a number input
+            // rejects outright — editing one would blank the field.
+            'amount_value' => Money::toMajor($this->amount, $this->currency),
             'currency' => $this->currency,
             'category' => $this->category,
+            'paid_from_fund' => (bool) $this->paid_from_fund,
             'spent_on' => $this->spent_on?->toDateString(),
             'note' => $this->note,
             'payer' => $this->payer?->toSummaryArray(),

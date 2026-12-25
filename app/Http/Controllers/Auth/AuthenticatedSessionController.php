@@ -33,7 +33,11 @@ class AuthenticatedSessionController extends Controller
 
         $request->session()->regenerate();
 
-        return redirect()->intended(route('dashboard', absolute: false));
+        // The feed is where somebody signing in wants to land — the trips
+        // and the posts, rather than their own admin. `intended()` still
+        // wins when they were on their way somewhere else: somebody who
+        // followed a trip link and was asked to sign in gets the trip.
+        return redirect()->intended(route('posts.index', absolute: false));
     }
 
     /**

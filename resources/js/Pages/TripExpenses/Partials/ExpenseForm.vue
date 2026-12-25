@@ -43,6 +43,7 @@ const blank = () => ({
     // The amount is entered in whole units — what a person would write
     // down — and the server converts it to minor units.
     amount: '',
+    paid_from_fund: false,
     category: 'transport',
     spent_on: new Date().toISOString().slice(0, 10),
     note: '',
@@ -65,8 +66,9 @@ watch(
         } else {
             form.value = {
                 title: expense.title,
-                amount: expense.amount_display,
+                amount: expense.amount_value,
                 category: expense.category,
+                paid_from_fund: Boolean(expense.paid_from_fund),
                 spent_on: expense.spent_on,
                 note: expense.note ?? '',
                 receipt: null,
@@ -163,6 +165,7 @@ function submit() {
         title: form.value.title,
         amount: form.value.amount,
         category: form.value.category,
+        paid_from_fund: form.value.paid_from_fund ? 1 : 0,
         spent_on: form.value.spent_on,
         note: form.value.note,
         participants: form.value.participants,
@@ -198,6 +201,7 @@ function submit() {
     data.append('title', payload.title);
     data.append('amount', payload.amount);
     data.append('category', payload.category);
+    data.append('paid_from_fund', payload.paid_from_fund);
     data.append('spent_on', payload.spent_on);
     data.append('note', payload.note);
     data.append('remove_receipt', payload.remove_receipt);
@@ -301,6 +305,31 @@ function submit() {
                 {{ errors.spent_on }}
             </p>
         </div>
+
+        <!-- Where the money came from. -->
+        <label
+            class="flex gap-3 rounded-lg border border-line bg-surface-sunken/50 p-3"
+            for="expense-from-fund"
+        >
+            <input
+                id="expense-from-fund"
+                v-model="form.paid_from_fund"
+                type="checkbox"
+                class="mt-0.5 size-4 shrink-0 rounded border-line text-brand-600"
+            >
+
+            <span class="min-w-0">
+                <span class="block text-sm font-medium text-ink">
+                    Paid from the group fund
+                </span>
+
+                <span class="mt-0.5 block text-xs text-ink-muted">
+                    Tick this when the money came out of the pot the group
+                    has already collected. Nobody is owed for it — everyone
+                    was credited when they handed their money in.
+                </span>
+            </span>
+        </label>
 
         <div>
             <label for="expense-note" class="label">

@@ -2,12 +2,13 @@
 
 namespace App\Models;
 
+use App\Support\ImageUrl;
+use Database\Factories\TourPhotoFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Support\Facades\Storage;
 
 #[Fillable([
     'tour_plan_id',
@@ -18,7 +19,7 @@ use Illuminate\Support\Facades\Storage;
 ])]
 class TourPhoto extends Model
 {
-    /** @use HasFactory<\Database\Factories\TourPhotoFactory> */
+    /** @use HasFactory<TourPhotoFactory> */
     use HasFactory;
 
     /**
@@ -26,7 +27,7 @@ class TourPhoto extends Model
      */
     protected function url(): Attribute
     {
-        return Attribute::get(fn (): string => Storage::disk('public')->url($this->path));
+        return Attribute::get(fn (): string => ImageUrl::for($this->path));
     }
 
     /**

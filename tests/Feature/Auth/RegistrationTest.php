@@ -28,7 +28,7 @@ class RegistrationTest extends TestCase
         ]);
 
         $this->assertAuthenticated();
-        $response->assertRedirect(route('dashboard', absolute: false));
+        $response->assertRedirect(route('posts.index', absolute: false));
 
         // Stored in one form, however it was typed.
         $this->assertDatabaseHas('users', [

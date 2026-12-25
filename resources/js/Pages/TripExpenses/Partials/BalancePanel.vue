@@ -12,25 +12,11 @@ import UserAvatar from '@/Components/UserAvatar.vue';
 defineProps({
     balances: { type: Array, default: () => [] },
     settlements: { type: Array, default: () => [] },
-    total: { type: String, default: '0' },
-    currency: { type: String, required: true },
 });
 </script>
 
 <template>
     <div class="space-y-6">
-        <!-- What the trip has spent so far. -->
-        <div class="rounded-card border border-line bg-surface-card p-5 shadow-card">
-            <p class="text-xs font-medium uppercase tracking-wide text-ink-faint">
-                Spent so far
-            </p>
-
-            <p class="mt-1 text-3xl font-bold tracking-tight text-ink">
-                {{ total }}
-                <span class="text-base font-semibold text-ink-muted">{{ currency }}</span>
-            </p>
-        </div>
-
         <!-- Each person's balance. -->
         <div class="rounded-card border border-line bg-surface-card p-5 shadow-card">
             <h2 class="section-title">Balances</h2>
@@ -54,8 +40,19 @@ defineProps({
                         </p>
 
                         <p class="text-xs text-ink-muted">
-                            paid {{ entry.paid_display }} ·
+                            put in {{ entry.paid_display }} ·
                             share {{ entry.share_display }}
+                        </p>
+
+                        <!-- Where their money went in, when both routes
+                             were used. One number on its own says nothing
+                             the line above has not already said. -->
+                        <p
+                            v-if="entry.contributed > 0 && entry.pocket > 0"
+                            class="text-xs text-ink-faint"
+                        >
+                            {{ entry.pocket_display }} paid directly,
+                            {{ entry.contributed_display }} into the fund
                         </p>
                     </div>
 

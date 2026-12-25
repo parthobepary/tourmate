@@ -19,6 +19,7 @@ import TripTasks from '@/Pages/TourPlans/Partials/TripTasks.vue';
 import PollComposer from '@/Pages/TourPlans/Partials/PollComposer.vue';
 import TripPolls from '@/Pages/TourPlans/Partials/TripPolls.vue';
 import TripSafety from '@/Pages/TourPlans/Partials/TripSafety.vue';
+import TripCompletion from '@/Pages/TourPlans/Partials/TripCompletion.vue';
 import { statusClasses, statusLabels } from '@/Composables/tourStatus';
 import { useTourFormatting } from '@/Composables/useTourFormatting';
 import { useTripChannel } from '@/Composables/useTripChannel';
@@ -87,6 +88,19 @@ const props = defineProps({
     polls: {
         type: Array,
         default: () => [],
+    },
+    // Closing the trip off: whether it is finished, and for a planner,
+    // the people they may confirm as having travelled.
+    completion: {
+        type: Object,
+        default: () => ({
+            is_complete: false,
+            completed_at: null,
+            has_started: false,
+            can_complete: false,
+            travellers: [],
+            travelled_count: 0,
+        }),
     },
     // Whether the reader may tick the checklist and claim a job.
     can_participate: {
@@ -426,6 +440,12 @@ function withdraw() {
                         </button>
                     </div>
                 </Card>
+
+                <!-- Closing the trip off, and the record it leaves. -->
+                <TripCompletion
+                    :tour-slug="tour.slug"
+                    :completion="completion"
+                />
 
                 <!-- The plan. -->
                 <TripItinerary :days="itinerary" />

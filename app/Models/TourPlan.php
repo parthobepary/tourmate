@@ -2,21 +2,22 @@
 
 namespace App\Models;
 
+use App\Actions\KeepImage;
+use App\Support\ImageUrl;
 use App\Support\Money;
 use Database\Factories\TourPlanFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Illuminate\Database\Eloquent\SoftDeletes;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 #[Fillable([
@@ -34,6 +35,7 @@ use Illuminate\Support\Str;
     'currency',
     'max_members',
     'status',
+    'completed_at',
     'visibility',
     'trip_type',
 ])]
@@ -164,6 +166,7 @@ class TourPlan extends Model
             'budget_max' => 'integer',
             'currency' => 'string',
             'max_members' => 'integer',
+            'completed_at' => 'datetime',
         ];
     }
 
@@ -315,6 +318,91 @@ class TourPlan extends Model
     public function expenses(): HasMany
     {
         return $this->hasMany(TripExpense::class);
+    }
+
+    /**
+     * The money the group has put into the trip's common fund.
+     *
+     * Kept apart from the expenses on purpose: one is cash coming in,
+     * the other is cash going out, and a single total of the two would
+     * mean nothing.
+     *
+     * @return HasMany<TripContribution, $this>
+     */
+    public function contributions(): HasMany
+    {
+        return $this->hasMany(TripContribution::class);
+    }
+
+    /**
+     * Who travelled on this trip, once it was closed off.
+     *
+     * @return HasMany<TripCompletion, $this>
+     */
+    public function completions(): HasMany
+    {
+        return $this->hasMany(TripCompletion::class);
+    }
+
+    /**
+     * Whether the trip has been closed off.
+     */
+    public function isComplete(): bool
+    {
+        return $this->completed_at !== null;
+    }
+
+    /**
+     * Whether the trip has set off yet.
+     *
+     * A trip cannot be finished before it has started. Without this a
+     * planner could close off a trip the week before it leaves and hand
+     * everybody a completion they have not earned.
+     */
+    public function hasStarted(): bool
+    {
+        return $this->start_date !== null && $this->start_date->startOfDay()->lte(today());
+    }
+
+    /**
+     * Whether this person may close the trip off.
+     *
+     * Only the people who planned it, and only once it has started, and
+     * only while it is still open — closing a finished trip again would
+     * rewrite who was said to have travelled.
+     */
+    public function canBeCompletedBy(User $user): bool
+    {
+        return $this->isPlannedBy($user)
+            && $this->hasStarted()
+            && ! $this->isComplete();
+    }
+
+    /**
+     * Everybody on the trip: the owner, the co-planners and the
+     * travellers who were accepted.
+     *
+     * This is the list a planner ticks when closing the trip off, and it
+     * is the list the trust figure is measured against.
+     *
+     * The accepted travellers may be handed in. The trip page has
+     * already read the interests to work out its seats and its pending
+     * count, and reading the same rows again for this would be a second
+     * query for an answer the page is holding — which `TourPlanTest`
+     * pins.
+     *
+     * @param  Collection<int, User>|null  $members  Travellers already read.
+     * @return Collection<int, User>
+     */
+    public function everyone(?Collection $members = null): Collection
+    {
+        // plannerUsers() prepends the owner and reads the loaded
+        // relation when there is one.
+        return ($members ?? $this->members()->get())
+            ->merge($this->plannerUsers())
+            ->filter()
+            ->unique('id')
+            ->values();
     }
 
     /**
@@ -510,7 +598,7 @@ class TourPlan extends Model
     protected function coverUrl(): Attribute
     {
         return Attribute::get(fn (): ?string => $this->cover_image
-            ? Storage::disk('public')->url($this->cover_image)
+            ? ImageUrl::for($this->cover_image)
             : null);
     }
 
@@ -780,7 +868,7 @@ class TourPlan extends Model
         static::deleting(function (TourPlan $tour): void {
             // Files first, then rows.
             foreach ($tour->photos as $photo) {
-                Storage::disk('public')->delete($photo->path);
+                (new KeepImage)->delete($photo->path);
             }
 
             $tour->photos()->delete();

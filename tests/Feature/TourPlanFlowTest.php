@@ -26,7 +26,7 @@ class TourPlanFlowTest extends TestCase
         $this->post('/login', [
             'email' => 'rafi@tourmate.test',
             'password' => 'password',
-        ])->assertRedirect('/dashboard');
+        ])->assertRedirect('/feed');
 
         // The dashboard is reachable and shows no trips yet.
         $this->get('/dashboard')

@@ -33,6 +33,9 @@ Built with Laravel 13, Inertia, Vue 3 and Tailwind, with Laravel Reverb for real
 | 10 (roadmap) | Travel documents & offline access | ✅ done |
 | 11 (roadmap) | Notifications & engagement | ✅ done |
 | 12 (roadmap) | Subscription & monetization | ✅ done |
+| 13 (roadmap) | The tally khata — spending by category, and the group fund | ✅ done |
+| 14 (roadmap) | Completing a trip, and the trip record on a profile | ✅ done |
+| 15 (roadmap) | Image hosting — public pictures on ImgBB, private vault untouched | ✅ done |
 
 The full spec, schema and phase-by-phase task lists live in [PLAN.md](PLAN.md).
 

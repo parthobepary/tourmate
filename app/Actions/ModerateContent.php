@@ -4,7 +4,6 @@ namespace App\Actions;
 
 use App\Models\PostComment;
 use App\Models\TravelPost;
-use Illuminate\Support\Facades\Storage;
 
 /**
  * Hides content that a moderator has acted on.
@@ -24,7 +23,7 @@ class ModerateContent
         // the row rather than removing it, so the foreign key never
         // fires and the files would be left on the disk.
         foreach ($post->photos as $photo) {
-            Storage::disk('public')->delete($photo->path);
+            (new KeepImage)->delete($photo->path);
         }
 
         $post->photos()->delete();

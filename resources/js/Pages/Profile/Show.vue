@@ -4,6 +4,7 @@ import PostCard from '@/Pages/TravelPosts/Partials/PostCard.vue';
 import PublicNav from '@/Components/PublicNav.vue';
 import UserAvatar from '@/Components/UserAvatar.vue';
 import TourPlanCard from '@/Pages/TourPlans/Partials/TourPlanCard.vue';
+import TripRecord from '@/Pages/Profile/Partials/TripRecord.vue';
 import { avatarColor } from '@/Composables/avatarColors';
 import { Head, Link, router } from '@inertiajs/vue3';
 import { computed } from 'vue';
@@ -14,6 +15,11 @@ const props = defineProps({
         required: true,
     },
     trips: {
+        type: Array,
+        default: () => [],
+    },
+    // The trips this person actually travelled on, newest first.
+    completed_trips: {
         type: Array,
         default: () => [],
     },
@@ -265,6 +271,34 @@ function toggleBlock() {
                             shown here — they are shared only once you are on a
                             trip together.
                         </p>
+                    </section>
+
+                    <!-- What their trip record says. The trust signal
+                         somebody reads before travelling with a
+                         stranger. -->
+                    <section>
+                        <TripRecord
+                            :record="profile.record"
+                            :name="profile.name"
+                        />
+                    </section>
+
+                    <section
+                        v-if="completed_trips.length"
+                        class="bg-surface-card p-4 shadow-card sm:rounded-card"
+                    >
+                        <h2 class="text-xl font-bold text-ink">Trips completed</h2>
+
+                        <p class="mt-1 text-[13px] text-ink-muted">
+                            Closed off by their planner, who confirmed who
+                            travelled.
+                        </p>
+
+                        <ul class="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
+                            <li v-for="trip in completed_trips" :key="trip.id">
+                                <TourPlanCard :trip="trip" />
+                            </li>
+                        </ul>
                     </section>
 
                     <section class="bg-surface-card p-4 shadow-card sm:rounded-card">

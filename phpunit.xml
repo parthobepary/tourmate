@@ -23,6 +23,16 @@
         <env name="BCRYPT_ROUNDS" value="4"/>
         <env name="BROADCAST_CONNECTION" value="null"/>
         <env name="CACHE_STORE" value="array"/>
+        <!-- The tests never upload to a real image host. Without this
+             they inherit IMAGE_DRIVER from .env, and every test that
+             saves a cover or an avatar would leave a junk picture in
+             somebody's ImgBB account — which its free API cannot then
+             delete. The empty key is a second guard: even set to imgbb,
+             an upload with no key falls back to the local disk without
+             touching the network. ImageHostingTest sets its own config
+             and fakes the HTTP, so it is unaffected. -->
+        <env name="IMAGE_DRIVER" value="local"/>
+        <env name="IMGBB_API_KEY" value=""/>
         <env name="DB_CONNECTION" value="sqlite"/>
         <env name="DB_DATABASE" value=":memory:"/>
         <env name="DB_URL" value=""/>

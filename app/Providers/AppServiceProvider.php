@@ -11,6 +11,7 @@ use App\Support\AnthropicClient;
 use App\Support\NearbyServiceProvider;
 use App\Support\PlaceProvider;
 use App\Support\WeatherProvider;
+use Illuminate\Auth\Middleware\RedirectIfAuthenticated;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
@@ -62,6 +63,12 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Vite::prefetch(concurrency: 3);
+
+        // Somebody already signed in who opens /login or /register is sent
+        // to the feed — the same place signing in lands them. Laravel's own
+        // default looks for a route named "dashboard" and finds one, so
+        // without this the three ways in disagree with each other.
+        RedirectIfAuthenticated::redirectUsing(fn (): string => route('posts.index'));
 
         // Trips are addressed by their slug in the URL, so /tours/sajek-hill-trek
         // resolves to the row whose slug is "sajek-hill-trek".

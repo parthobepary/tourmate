@@ -177,10 +177,36 @@ bus_providers ── bus_services ── bus_bookings
 | `trip_documents` | `(tour_plan_id, category)`, `user_id` |
 | `trip_document_access` | `(trip_document_id, user_id)` **unique** |
 | `trip_offline_bundles` | `(tour_plan_id, user_id)` **unique** |
+| `trip_expenses` | `(tour_plan_id, spent_on)`, `(tour_plan_id, category)`, `user_id` |
+| `trip_expense_participants` | `trip_expense_id`, `user_id` |
+| `trip_contributions` | `(tour_plan_id, paid_on)`, `(tour_plan_id, user_id)` |
+| `trip_completions` | `(tour_plan_id, user_id)` **unique**, `user_id` |
 
-> **Gap for Phase 1:** `tour_itinerary_days` has a unique
-> `(tour_plan_id, day_number)`. A new `trip_expenses` table will need the
-> same treatment — indexes on `tour_plan_id`, `spent_on` and `payer_id`.
+> **The money tables.** `trip_expenses` carries `paid_from_fund`, which
+> says whether an expense came out of the group's common pot or out of
+> somebody's own pocket. `ExpenseBalance` reads it: a fund-paid expense
+> credits nobody, because the credit was recorded in `trip_contributions`
+> when the money was handed over. A balance that ignored the flag would
+> show whoever holds the pot as bankrolling the whole trip.
+
+> **The trip record.** A `trip_completions` row is written when a planner
+> closes a trip off and ticks who actually travelled, and `TripRecord`
+> counts a profile's figure from those rows. The denominator is trips
+> that **were** closed off, not every trip joined — a trip nobody
+> finished counts for neither side, so one planner's forgotten paperwork
+> cannot lower the standing of everybody who travelled with them.
+
+> **Where pictures live.** `KeepImage` is the one place that decides,
+> and all four store actions go through it. `IMAGE_DRIVER=local` writes
+> to the public disk; `imgbb` uploads and stores the returned URL
+> instead. `ImageUrl::for()` reads both, so switching the driver does
+> not strand what was uploaded before it, and a host that is down falls
+> back to the local disk rather than failing the save.
+>
+> The private disk is **not** part of this. Expense receipts and trip
+> documents never go to a public host whatever the driver says — an
+> ImgBB address works for anybody holding it, and those are somebody's
+> tickets and their money. Two tests pin that.
 
 ---
 

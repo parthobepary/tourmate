@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Interest;
 use App\Models\TourPlan;
+use App\Models\TripContribution;
 use App\Models\TripExpense;
 use App\Models\User;
 use App\Support\ExpenseBalance;
@@ -466,6 +467,89 @@ class TripExpenseTest extends TestCase
             );
     }
 
+    public function test_the_page_breaks_the_spending_down_by_category(): void
+    {
+        $owner = User::factory()->create();
+        $tour = $this->tour($owner);
+
+        // Food twice, transport once. Food is the larger heading, so it
+        // has to come first and carry the larger share.
+        foreach ([['Lunch', 'food', 30000], ['Dinner', 'food', 10000], ['Bus', 'transport', 10000]] as [$title, $category, $amount]) {
+            $expense = TripExpense::query()->create([
+                'tour_plan_id' => $tour->id,
+                'user_id' => $owner->id,
+                'title' => $title,
+                'amount' => $amount,
+                'currency' => 'BDT',
+                'category' => $category,
+                'spent_on' => '2026-12-20',
+            ]);
+            $expense->saveShares([$owner->id]);
+        }
+
+        $this->actingAs($owner)
+            ->get("/tours/{$tour->slug}/expenses")
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->component('TripExpenses/Index')
+                // Only the two headings with spending on them, and the
+                // biggest one first.
+                ->has('spending', 2)
+                ->where('spending.0.category', 'food')
+                ->where('spending.0.total', 40000)
+                ->where('spending.0.total_display', '৳ 400.00')
+                ->where('spending.0.count', 2)
+                ->where('spending.0.percent', 80)
+                ->where('spending.1.category', 'transport')
+                ->where('spending.1.total', 10000)
+                ->where('spending.1.count', 1)
+                ->where('spending.1.percent', 20)
+            );
+    }
+
+    public function test_the_category_breakdown_ignores_the_filters(): void
+    {
+        $owner = User::factory()->create();
+        $tour = $this->tour($owner);
+
+        foreach ([['Breakfast', 'food'], ['Bus', 'transport']] as [$title, $category]) {
+            $expense = TripExpense::query()->create([
+                'tour_plan_id' => $tour->id,
+                'user_id' => $owner->id,
+                'title' => $title,
+                'amount' => 10000,
+                'currency' => 'BDT',
+                'category' => $category,
+                'spent_on' => '2026-12-20',
+            ]);
+            $expense->saveShares([$owner->id]);
+        }
+
+        // Where the money went is a fact about the trip. Filtering the
+        // list down to one heading must not rewrite it.
+        $this->actingAs($owner)
+            ->get("/tours/{$tour->slug}/expenses?category=food")
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->has('expenses.data', 1)
+                ->has('spending', 2)
+            );
+    }
+
+    public function test_a_trip_with_no_expenses_has_nothing_to_break_down(): void
+    {
+        $owner = User::factory()->create();
+        $tour = $this->tour($owner);
+
+        $this->actingAs($owner)
+            ->get("/tours/{$tour->slug}/expenses")
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('totals.total', 0)
+                ->has('spending', 0)
+            );
+    }
+
     public function test_the_expenses_can_be_filtered(): void
     {
         $owner = User::factory()->create();
@@ -815,5 +899,360 @@ class TripExpenseTest extends TestCase
         $this->actingAs($stranger)
             ->get("/tours/{$tour->slug}/expenses-export")
             ->assertForbidden();
+    }
+
+    // -----------------------------------------------------------------
+    // The common fund
+    // -----------------------------------------------------------------
+
+    public function test_a_member_can_record_money_into_the_fund(): void
+    {
+        $owner = User::factory()->create();
+        $tour = $this->tour($owner);
+        $member = $this->traveller($tour);
+
+        $this->actingAs($owner)
+            ->post("/tours/{$tour->slug}/contributions", [
+                'user_id' => $member->id,
+                'amount' => '500.00',
+                'method' => 'bkash',
+                'paid_on' => '2026-12-20',
+            ])
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('trip_contributions', [
+            'tour_plan_id' => $tour->id,
+            'user_id' => $member->id,
+            // The owner typed it in on the member's behalf, which is how
+            // a group book is usually kept.
+            'recorded_by_id' => $owner->id,
+            'amount' => 50000,
+            'method' => 'bkash',
+        ]);
+    }
+
+    public function test_a_stranger_cannot_record_money_into_the_fund(): void
+    {
+        $owner = User::factory()->create();
+        $tour = $this->tour($owner);
+        $stranger = User::factory()->create();
+
+        $this->actingAs($stranger)
+            ->post("/tours/{$tour->slug}/contributions", [
+                'user_id' => $stranger->id,
+                'amount' => '500.00',
+                'method' => 'cash',
+                'paid_on' => '2026-12-20',
+            ])
+            ->assertForbidden();
+
+        $this->assertDatabaseCount('trip_contributions', 0);
+    }
+
+    public function test_somebody_off_the_trip_cannot_be_credited_into_the_fund(): void
+    {
+        $owner = User::factory()->create();
+        $tour = $this->tour($owner);
+        $outsider = User::factory()->create();
+
+        $this->actingAs($owner)
+            ->post("/tours/{$tour->slug}/contributions", [
+                'user_id' => $outsider->id,
+                'amount' => '500.00',
+                'method' => 'cash',
+                'paid_on' => '2026-12-20',
+            ])
+            ->assertRedirect();
+
+        $this->assertDatabaseCount('trip_contributions', 0);
+    }
+
+    public function test_the_fund_is_what_came_in_less_what_went_out_of_it(): void
+    {
+        $owner = User::factory()->create();
+        $tour = $this->tour($owner);
+        $member = $this->traveller($tour);
+
+        TripContribution::factory()->from($tour, $owner)->create(['amount' => 100000]);
+        TripContribution::factory()->from($tour, $member)->create(['amount' => 100000]);
+
+        // Spent out of the pot, not out of anybody's pocket.
+        $expense = TripExpense::query()->create([
+            'tour_plan_id' => $tour->id,
+            'user_id' => $owner->id,
+            'title' => 'Hotel',
+            'amount' => 60000,
+            'currency' => 'BDT',
+            'category' => 'accommodation',
+            'spent_on' => '2026-12-20',
+            'paid_from_fund' => true,
+        ]);
+        $expense->saveShares([$owner->id, $member->id]);
+
+        $this->actingAs($owner)
+            ->get("/tours/{$tour->slug}/expenses")
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('fund.collected', 200000)
+                ->where('fund.spent_from_fund', 60000)
+                ->where('fund.in_hand', 140000)
+                ->where('fund.is_overdrawn', false)
+                ->has('contributions', 2)
+            );
+    }
+
+    public function test_an_expense_paid_from_the_fund_leaves_nobody_owed(): void
+    {
+        $owner = User::factory()->create();
+        $tour = $this->tour($owner);
+        $member = $this->traveller($tour);
+
+        // Both put in the same money, and the pot paid for everything.
+        // Nobody should owe anybody a paisa.
+        TripContribution::factory()->from($tour, $owner)->create(['amount' => 30000]);
+        TripContribution::factory()->from($tour, $member)->create(['amount' => 30000]);
+
+        $expense = TripExpense::query()->create([
+            'tour_plan_id' => $tour->id,
+            'user_id' => $owner->id,
+            'title' => 'Bus',
+            'amount' => 60000,
+            'currency' => 'BDT',
+            'category' => 'transport',
+            'spent_on' => '2026-12-20',
+            'paid_from_fund' => true,
+        ]);
+        $expense->saveShares([$owner->id, $member->id]);
+
+        $balance = ExpenseBalance::fromExpenses(
+            TripExpense::query()->with('participants')->get(),
+            'BDT',
+            TripContribution::query()->get(),
+        );
+
+        $this->assertSame(0, $balance->balances()[$owner->id]['net']);
+        $this->assertSame(0, $balance->balances()[$member->id]['net']);
+        $this->assertSame([], $balance->settlements());
+
+        // The holder of the pot is not owed for spending the group's own
+        // money. That is the whole point of the flag.
+        $this->assertSame(0, $balance->balances()[$owner->id]['pocket']);
+        $this->assertSame(30000, $balance->balances()[$owner->id]['contributed']);
+    }
+
+    public function test_a_contribution_counts_towards_what_somebody_put_in(): void
+    {
+        $owner = User::factory()->create();
+        $tour = $this->tour($owner);
+        $member = $this->traveller($tour);
+
+        // The member put money into the fund but paid for nothing; the
+        // owner paid for everything out of their own pocket.
+        TripContribution::factory()->from($tour, $member)->create(['amount' => 50000]);
+
+        $expense = TripExpense::query()->create([
+            'tour_plan_id' => $tour->id,
+            'user_id' => $owner->id,
+            'title' => 'Dinner',
+            'amount' => 40000,
+            'currency' => 'BDT',
+            'category' => 'food',
+            'spent_on' => '2026-12-20',
+        ]);
+        $expense->saveShares([$owner->id, $member->id]);
+
+        $balance = ExpenseBalance::fromExpenses(
+            TripExpense::query()->with('participants')->get(),
+            'BDT',
+            TripContribution::query()->get(),
+        );
+
+        $balances = $balance->balances();
+
+        // Owner: paid 400, owes 200, so is owed 200.
+        $this->assertSame(40000, $balances[$owner->id]['pocket']);
+        $this->assertSame(20000, $balances[$owner->id]['net']);
+
+        // Member: put 500 into the fund, owes 200, so is owed 300.
+        $this->assertSame(50000, $balances[$member->id]['contributed']);
+        $this->assertSame(30000, $balances[$member->id]['net']);
+    }
+
+    public function test_a_fund_that_has_paid_out_more_than_it_took_in_says_so(): void
+    {
+        $owner = User::factory()->create();
+        $tour = $this->tour($owner);
+
+        TripContribution::factory()->from($tour, $owner)->create(['amount' => 10000]);
+
+        $expense = TripExpense::query()->create([
+            'tour_plan_id' => $tour->id,
+            'user_id' => $owner->id,
+            'title' => 'Boat',
+            'amount' => 25000,
+            'currency' => 'BDT',
+            'category' => 'transport',
+            'spent_on' => '2026-12-20',
+            'paid_from_fund' => true,
+        ]);
+        $expense->saveShares([$owner->id]);
+
+        $this->actingAs($owner)
+            ->get("/tours/{$tour->slug}/expenses")
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('fund.in_hand', -15000)
+                ->where('fund.is_overdrawn', true)
+            );
+    }
+
+    public function test_a_trip_with_no_fund_balances_exactly_as_it_did_before(): void
+    {
+        $owner = User::factory()->create();
+        $tour = $this->tour($owner);
+        $member = $this->traveller($tour);
+
+        $expense = TripExpense::query()->create([
+            'tour_plan_id' => $tour->id,
+            'user_id' => $owner->id,
+            'title' => 'Lunch',
+            'amount' => 20000,
+            'currency' => 'BDT',
+            'category' => 'food',
+            'spent_on' => '2026-12-20',
+        ]);
+        $expense->saveShares([$owner->id, $member->id]);
+
+        $this->actingAs($owner)
+            ->get("/tours/{$tour->slug}/expenses")
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('fund.collected', 0)
+                ->where('fund.in_hand', 0)
+                ->where('totals.total', 20000)
+                // The owner is still owed the member's half. The
+                // travellers are listed before the owner, so the row
+                // that owes comes first.
+                ->where('balances.0.user.name', $member->name)
+                ->where('balances.0.net', -10000)
+                ->where('balances.1.user.name', $owner->name)
+                ->where('balances.1.net', 10000)
+                ->has('settlements', 1)
+            );
+    }
+
+    public function test_a_member_can_correct_and_remove_a_contribution(): void
+    {
+        $owner = User::factory()->create();
+        $tour = $this->tour($owner);
+
+        $contribution = TripContribution::factory()->from($tour, $owner)->create(['amount' => 10000]);
+
+        $this->actingAs($owner)
+            ->patch("/tours/{$tour->slug}/contributions/{$contribution->id}", [
+                'user_id' => $owner->id,
+                'amount' => '250.00',
+                'method' => 'cash',
+                'paid_on' => '2026-12-21',
+            ])
+            ->assertRedirect();
+
+        $this->assertSame(25000, (int) $contribution->fresh()->amount);
+
+        $this->actingAs($owner)
+            ->delete("/tours/{$tour->slug}/contributions/{$contribution->id}")
+            ->assertRedirect();
+
+        $this->assertSoftDeleted('trip_contributions', ['id' => $contribution->id]);
+    }
+
+    public function test_a_contribution_from_another_trip_cannot_be_touched(): void
+    {
+        $owner = User::factory()->create();
+        $tour = $this->tour($owner);
+
+        $other = $this->tour(User::factory()->create());
+        $contribution = TripContribution::factory()->from($other, $other->user)->create();
+
+        $this->actingAs($owner)
+            ->delete("/tours/{$tour->slug}/contributions/{$contribution->id}")
+            ->assertNotFound();
+
+        $this->assertDatabaseHas('trip_contributions', [
+            'id' => $contribution->id,
+            'deleted_at' => null,
+        ]);
+    }
+
+    public function test_the_export_records_the_fund_beside_the_spending(): void
+    {
+        $owner = User::factory()->create();
+        $tour = $this->tour($owner);
+
+        TripContribution::factory()->from($tour, $owner)->create([
+            'amount' => 50000,
+            'method' => 'bkash',
+        ]);
+
+        $expense = TripExpense::query()->create([
+            'tour_plan_id' => $tour->id,
+            'user_id' => $owner->id,
+            'title' => 'Hotel',
+            'amount' => 30000,
+            'currency' => 'BDT',
+            'category' => 'accommodation',
+            'spent_on' => '2026-12-20',
+            'paid_from_fund' => true,
+        ]);
+        $expense->saveShares([$owner->id]);
+
+        $csv = $this->actingAs($owner)
+            ->get("/tours/{$tour->slug}/expenses-export")
+            ->streamedContent();
+
+        $this->assertStringContainsString('Group fund', $csv);
+        $this->assertStringContainsString('Money into the fund', $csv);
+        $this->assertStringContainsString('bkash', $csv);
+        $this->assertStringContainsString('500.00', $csv);
+    }
+
+    public function test_an_expense_carries_an_amount_a_form_field_can_hold(): void
+    {
+        // `amount_display` is for reading — it carries a symbol and
+        // thousands separators, and a number input refuses it, which
+        // blanks the field the moment somebody edits the expense.
+        $owner = User::factory()->create();
+        $tour = $this->tour($owner);
+
+        $expense = TripExpense::query()->create([
+            'tour_plan_id' => $tour->id,
+            'user_id' => $owner->id,
+            'title' => 'Guest house',
+            'amount' => 100000,
+            'currency' => 'BDT',
+            'category' => 'accommodation',
+            'spent_on' => '2026-12-20',
+        ]);
+        $expense->saveShares([$owner->id]);
+
+        $row = $expense->toListArray();
+
+        $this->assertSame('৳ 1,000.00', $row['amount_display']);
+        $this->assertSame(1000.0, $row['amount_value']);
+    }
+
+    public function test_a_contribution_carries_an_amount_a_form_field_can_hold(): void
+    {
+        $owner = User::factory()->create();
+        $tour = $this->tour($owner);
+
+        $contribution = TripContribution::factory()
+            ->from($tour, $owner)
+            ->create(['amount' => 250050]);
+
+        $row = $contribution->toListArray();
+
+        $this->assertSame('৳ 2,500.50', $row['amount_display']);
+        $this->assertSame(2500.5, $row['amount_value']);
     }
 }

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\ImageUrl;
 use Database\Factories\ConversationFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Scope;
@@ -14,10 +15,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Database\Query\JoinClause;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 #[Fillable([
     'type',
@@ -119,7 +119,7 @@ class Conversation extends Model
      * The room as the inbox needs it.
      *
      * @param  int|null  $unreadCount  Precomputed, when the caller has
-     *                                  already counted the whole inbox.
+     *                                 already counted the whole inbox.
      * @return array<string, mixed>
      */
     public function toInboxArray(User $user, ?int $unreadCount = null): array
@@ -205,7 +205,7 @@ class Conversation extends Model
     private function avatarUrl(): ?string
     {
         if ($this->avatar) {
-            return Storage::disk('public')->url($this->avatar);
+            return ImageUrl::for($this->avatar);
         }
 
         return $this->tourPlan?->cover_url;

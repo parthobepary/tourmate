@@ -2,19 +2,20 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\KeepImage;
 use App\Actions\StoreAvatar;
 use App\Http\Requests\ProfileUpdateRequest;
 use App\Models\EmergencyContact;
 use App\Models\PostLike;
 use App\Models\TravelPost;
 use App\Models\User;
+use App\Support\TripRecord;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Redirect;
-use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -67,7 +68,7 @@ class ProfileController extends Controller
         if ($request->hasFile('avatar')) {
             $user->avatar = $storeAvatar($request->file('avatar'), $user->avatar);
         } elseif ($request->boolean('remove_avatar') && $user->avatar) {
-            Storage::disk('public')->delete($user->avatar);
+            (new KeepImage)->delete($user->avatar);
             $user->avatar = null;
         }
 
@@ -119,6 +120,21 @@ class ProfileController extends Controller
         $blocked = $viewer !== null
             && ($viewer->hasBlocked($user->id) || $user->hasBlocked($viewer->id));
 
+        // How many trips this person has actually seen through. It is the
+        // thing somebody reads before agreeing to travel with a stranger,
+        // so it goes on every profile, including their own.
+        $record = TripRecord::for($user);
+
+        // The trips behind the number, so it can be checked rather than
+        // taken on faith. Only the ones the reader is allowed to find.
+        $completedTrips = TripRecord::finishedTripsQuery($user)
+            ->whereHas('completions', fn ($completions) => $completions->where('user_id', $user->id))
+            ->visibleTo($viewer)
+            ->forListing()
+            ->reorder('completed_at', 'desc')
+            ->limit(12)
+            ->get();
+
         $user->loadMissing('travelInterests');
 
         return Inertia::render('Profile/Show', [
@@ -132,6 +148,8 @@ class ProfileController extends Controller
                 'following_count' => $user->following()->count(),
                 'is_following' => $viewer !== null && $viewer->isFollowing($user->id),
                 'is_blocked' => $blocked,
+                // What this person's trip record says about them.
+                'record' => $record->toArray(),
                 // The preferences, so somebody can tell whether they would
                 // suit each other. The contact details are not here —
                 // the email and the phone number are never on a public
@@ -139,6 +157,9 @@ class ProfileController extends Controller
                 ...$user->toPreferencesArray(),
             ],
             'trips' => $trips,
+            // The trips behind the number, so it can be checked rather
+            // than taken on faith.
+            'completed_trips' => $completedTrips,
             'posts' => $posts->map(fn (TravelPost $post): array => $post->toCardArray())->all(),
             // So the like button starts in the right state here too.
             'liked_post_ids' => $viewer === null ? [] : PostLike::query()
@@ -164,7 +185,7 @@ class ProfileController extends Controller
         Auth::logout();
 
         if ($user->avatar) {
-            Storage::disk('public')->delete($user->avatar);
+            (new KeepImage)->delete($user->avatar);
         }
 
         $user->delete();

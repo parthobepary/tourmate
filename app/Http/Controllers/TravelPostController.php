@@ -3,10 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Actions\BroadcastToRoom;
+use App\Actions\KeepImage;
 use App\Actions\Notify;
 use App\Actions\RecordNotification;
 use App\Actions\StorePostPhoto;
-use App\Events\PostCommented;
 use App\Events\PostLiked;
 use App\Events\UserMentioned;
 use App\Http\Requests\TravelPostRequest;
@@ -19,7 +19,6 @@ use App\Support\Mentions;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Redirect;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -286,7 +285,7 @@ class TravelPostController extends Controller
         // fires. The comments go with it for good, so a removed post
         // leaves nothing behind.
         foreach ($post->photos as $photo) {
-            Storage::disk('public')->delete($photo->path);
+            (new KeepImage)->delete($photo->path);
         }
 
         $post->photos()->delete();
@@ -327,7 +326,7 @@ class TravelPostController extends Controller
         if ($like->wasRecentlyCreated) {
             $post->increment('likes_count');
 
-            (new BroadcastToRoom())->handle(new PostLiked($like));
+            (new BroadcastToRoom)->handle(new PostLiked($like));
 
             // And it is written down, so it survives a refresh.
             (new Notify(app(RecordNotification::class)))->postLiked($post, $request->user(), $reaction);
@@ -484,7 +483,7 @@ class TravelPostController extends Controller
             ->get();
 
         foreach (Mentions::usersIn($body, $candidates) as $mentioned) {
-            (new BroadcastToRoom())->handle(new UserMentioned(
+            (new BroadcastToRoom)->handle(new UserMentioned(
                 mentioned: $mentioned,
                 actor: $request->user(),
                 context: 'in a post',

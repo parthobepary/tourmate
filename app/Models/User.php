@@ -2,7 +2,10 @@
 
 namespace App\Models;
 
+use App\Support\Entitlements;
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
+use App\Support\ImageUrl;
+use App\Support\NotificationPreferences;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -15,7 +18,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
-use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 #[Fillable([
@@ -246,11 +249,11 @@ class User extends Authenticatable
     /**
      * The plan this person is on right now.
      *
-     * @see \App\Support\Entitlements
+     * @see Entitlements
      */
     public function plan(): string
     {
-        return \App\Support\Entitlements::planFor($this);
+        return Entitlements::planFor($this);
     }
 
     /**
@@ -258,7 +261,7 @@ class User extends Authenticatable
      */
     public function isPremium(): bool
     {
-        return \App\Support\Entitlements::isPremium($this);
+        return Entitlements::isPremium($this);
     }
 
     /**
@@ -517,17 +520,17 @@ class User extends Authenticatable
      */
     public function blockedIdsQuery(): \Illuminate\Database\Query\Builder
     {
-        return \Illuminate\Support\Facades\DB::table('user_blocks')->where('blocker_id', $this->id)->select('blocked_id');
+        return DB::table('user_blocks')->where('blocker_id', $this->id)->select('blocked_id');
     }
 
     public function blockerIdsQuery(): \Illuminate\Database\Query\Builder
     {
-        return \Illuminate\Support\Facades\DB::table('user_blocks')->where('blocked_id', $this->id)->select('blocker_id');
+        return DB::table('user_blocks')->where('blocked_id', $this->id)->select('blocker_id');
     }
 
     public function followingIdsQuery(): \Illuminate\Database\Query\Builder
     {
-        return \Illuminate\Support\Facades\DB::table('user_follows')->where('follower_id', $this->id)->select('followed_id');
+        return DB::table('user_follows')->where('follower_id', $this->id)->select('followed_id');
     }
 
     /**
@@ -548,7 +551,7 @@ class User extends Authenticatable
         // The trips this person was accepted onto. The pivot is read
         // directly, because the trip's own `members` relation would
         // load the whole trip.
-        $memberIds = \Illuminate\Support\Facades\DB::table('interests')
+        $memberIds = DB::table('interests')
             ->where('status', Interest::STATUS_ACCEPTED)
             ->where('user_id', $this->id)
             ->pluck('tour_plan_id')
@@ -580,7 +583,7 @@ class User extends Authenticatable
      */
     public function notificationPreferences(): array
     {
-        return \App\Support\NotificationPreferences::for($this);
+        return NotificationPreferences::for($this);
     }
 
     /**
@@ -660,7 +663,7 @@ class User extends Authenticatable
     protected function avatarUrl(): Attribute
     {
         return Attribute::get(fn (): ?string => $this->avatar
-            ? Storage::disk('public')->url($this->avatar)
+            ? ImageUrl::for($this->avatar)
             : null);
     }
 

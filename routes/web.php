@@ -30,7 +30,9 @@ use App\Http\Controllers\SocialController;
 use App\Http\Controllers\SosController;
 use App\Http\Controllers\TourPlanController;
 use App\Http\Controllers\TravelPostController;
+use App\Http\Controllers\TripCompletionController;
 use App\Http\Controllers\TripContentController;
+use App\Http\Controllers\TripContributionController;
 use App\Http\Controllers\TripDocumentController;
 use App\Http\Controllers\TripExpenseController;
 use App\Http\Controllers\TripItineraryController;
@@ -39,6 +41,7 @@ use App\Http\Controllers\TripOfflineController;
 use App\Http\Controllers\TripPlannerController;
 use App\Http\Controllers\TripPollController;
 use App\Http\Controllers\WeatherController;
+use Illuminate\Foundation\Http\Middleware\VerifyCsrfToken;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', HomeController::class)->name('home');
@@ -67,7 +70,7 @@ Route::get('/pricing', [BillingController::class, 'index'])->name('pricing.index
 |
 */
 Route::post('/billing/webhook', [BillingController::class, 'webhook'])
-    ->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\VerifyCsrfToken::class])
+    ->withoutMiddleware([VerifyCsrfToken::class])
     ->name('billing.webhook');
 
 Route::get('/dashboard', DashboardController::class)
@@ -227,6 +230,30 @@ Route::middleware('auth')->group(function () {
         ->name('tours.expenses.receipt');
     Route::get('/tours/{tour}/expenses-export', [TripExpenseController::class, 'export'])
         ->name('tours.expenses.export');
+
+    // ---- The common fund ------------------------------------------------
+    //
+    // The jomar khata: money the group hands in, as opposed to money it
+    // spends. It is shown on the expense page beside the spending, and
+    // it is gated by the same trip policy.
+    Route::post('/tours/{tour}/contributions', [TripContributionController::class, 'store'])
+        ->middleware('throttle:expenses')
+        ->name('tours.contributions.store');
+    Route::patch('/tours/{tour}/contributions/{contribution}', [TripContributionController::class, 'update'])
+        ->middleware('throttle:expenses')
+        ->name('tours.contributions.update');
+    Route::delete('/tours/{tour}/contributions/{contribution}', [TripContributionController::class, 'destroy'])
+        ->name('tours.contributions.destroy');
+
+    // ---- Closing a trip off ---------------------------------------------
+    //
+    // The planner says the trip happened and confirms who actually
+    // travelled. Those confirmations are what the standing on a
+    // traveller's profile is counted from.
+    Route::post('/tours/{tour}/complete', [TripCompletionController::class, 'store'])
+        ->name('tours.complete.store');
+    Route::delete('/tours/{tour}/complete', [TripCompletionController::class, 'destroy'])
+        ->name('tours.complete.destroy');
 
     // ---- Travel documents ----------------------------------------------
     //

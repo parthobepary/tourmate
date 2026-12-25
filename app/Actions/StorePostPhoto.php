@@ -3,7 +3,6 @@
 namespace App\Actions;
 
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Intervention\Image\Drivers\Gd\Driver;
 use Intervention\Image\Encoders\JpegEncoder;
@@ -29,20 +28,18 @@ class StorePostPhoto
             ->decodePath($file->getPathname())
             ->scaleDown(width: self::MAX_WIDTH);
 
-        $path = 'post-photos/'.Str::uuid()->toString().'.jpg';
-
-        Storage::disk('public')->put($path, (string) $image->encode(new JpegEncoder(quality: 85)));
-
-        return $path;
+        return (new KeepImage)(
+            (string) $image->encode(new JpegEncoder(quality: 85)),
+            'post-photos',
+            Str::uuid()->toString().'.jpg',
+        );
     }
 
     /**
-     * Remove a stored photo from the public disk.
+     * Remove a stored photo.
      */
     public function delete(?string $path): void
     {
-        if ($path !== null && $path !== '') {
-            Storage::disk('public')->delete($path);
-        }
+        (new KeepImage)->delete($path);
     }
 }

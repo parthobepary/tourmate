@@ -2,7 +2,9 @@
 
 namespace App\Models;
 
+use App\Support\ImageUrl;
 use App\Support\Money;
+use Database\Factories\AccommodationListingFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -59,7 +61,7 @@ use Illuminate\Support\Collection;
 ])]
 class AccommodationListing extends Model
 {
-    /** @use HasFactory<\Database\Factories\AccommodationListingFactory> */
+    /** @use HasFactory<AccommodationListingFactory> */
     use HasFactory;
 
     /**
@@ -290,7 +292,7 @@ class AccommodationListing extends Model
     {
         return collect($this->photos ?? [])
             ->filter(fn (mixed $photo): bool => is_string($photo) && $photo !== '')
-            ->map(fn (string $photo): string => \Illuminate\Support\Facades\Storage::disk('public')->url($photo))
+            ->map(fn (string $photo): string => ImageUrl::for($photo))
             ->values()
             ->all();
     }

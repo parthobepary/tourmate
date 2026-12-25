@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Models\TourPlan;
 use App\Models\TripExpense;
 use App\Support\Money;
 use Illuminate\Foundation\Http\FormRequest;
@@ -31,6 +32,10 @@ class TripExpenseRequest extends FormRequest
             // value that reaches the database is an integer.
             'amount' => ['required', 'numeric', 'min:0.01', 'max:99999999'],
             'category' => ['required', Rule::in(TripExpense::CATEGORIES)],
+            // Whether the group's own pot paid for this, rather than
+            // the person recording it. It decides whether anybody is
+            // owed for the expense at all.
+            'paid_from_fund' => ['boolean'],
             'spent_on' => ['required', 'date'],
             'note' => ['nullable', 'string', 'max:1000'],
             'receipt' => [
@@ -71,6 +76,11 @@ class TripExpenseRequest extends FormRequest
                 $this->tripCurrency()
             ),
 
+            // The form posts as FormData because of the receipt, so a
+            // checkbox arrives as a string. boolean() reads "1", "true"
+            // and "on" alike, and a missing box as false.
+            'paid_from_fund' => $this->boolean('paid_from_fund'),
+
             // Blank inputs arrive as empty strings from the form.
             'note' => $this->input('note') === '' ? null : $this->input('note'),
         ]);
@@ -83,7 +93,7 @@ class TripExpenseRequest extends FormRequest
     {
         $tour = $this->route('tour');
 
-        if ($tour instanceof \App\Models\TourPlan) {
+        if ($tour instanceof TourPlan) {
             return $tour->currency ?: Money::DEFAULT_CURRENCY;
         }
 

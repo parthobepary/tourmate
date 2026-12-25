@@ -22,6 +22,7 @@ use App\Support\TourFilters;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Redirect;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -208,6 +209,24 @@ class TourPlanController extends Controller
             // The board — the checklist and the jobs — belongs to everyone
             // on the trip, not just to the planner.
             'can_participate' => $user ? $user->can('participate', $tour) : false,
+            // ---- Closing the trip off ----------------------------------
+            //
+            // The planner says the trip happened and ticks who actually
+            // travelled. Those ticks are what a traveller's standing is
+            // counted from, so the list is only sent to somebody who may
+            // write it.
+            'completion' => [
+                'is_complete' => $tour->isComplete(),
+                'completed_at' => $tour->completed_at?->toDateString(),
+                'has_started' => $tour->hasStarted(),
+                'can_complete' => $user !== null
+                    && $user->can('update', $tour)
+                    && $tour->canBeCompletedBy($user),
+                'travellers' => $user !== null && $user->can('update', $tour)
+                    ? TripCompletionController::travellers($tour, $acceptedMembers)
+                    : [],
+                'travelled_count' => $tour->completions()->count(),
+            ],
             // ---- Safety ------------------------------------------------
             //
             // Everything the safety panel needs, and nothing it does not.
@@ -225,7 +244,7 @@ class TourPlanController extends Controller
     /**
      * The safety panel's props for a trip.
      *
-     * @param  \Illuminate\Support\Collection<int, User>  $acceptedMembers
+     * @param  Collection<int, User>  $acceptedMembers
      * @return array<string, mixed>
      */
     private function safetyProps(TourPlan $tour, ?User $user, $acceptedMembers): array
