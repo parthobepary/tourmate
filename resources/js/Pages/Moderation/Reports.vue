@@ -2,6 +2,7 @@
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import Card from '@/Components/Card.vue';
 import PageHeader from '@/Components/PageHeader.vue';
+import ModerationNav from '@/Components/ModerationNav.vue';
 import UserAvatar from '@/Components/UserAvatar.vue';
 import { Head, Link, router } from '@inertiajs/vue3';
 import { ref } from 'vue';
@@ -95,6 +96,8 @@ function resolve(report, status) {
 
         <div class="page-body">
             <div class="mx-auto max-w-4xl space-y-4 page-gutter">
+                <ModerationNav />
+
                 <!-- The piles. The queue opens on the reports that
                      still need a decision. -->
                 <div class="flex flex-wrap gap-2">
@@ -202,7 +205,7 @@ function resolve(report, status) {
                             />
 
                             <Link
-                                :href="route('profile.show', report.reported_user.id)"
+                                :href="route('profile.show', report.reported_user.uuid)"
                                 class="text-sm font-medium text-ink hover:underline"
                             >
                                 {{ report.reported_user.name }}

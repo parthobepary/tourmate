@@ -78,7 +78,7 @@ class AccommodationAdminController extends Controller
         }
 
         $reports = AccommodationListingReport::query()
-            ->with(['listing:id,name,accommodation_provider_id', 'reporter:id,name,avatar'])
+            ->with(['listing:id,name,accommodation_provider_id', 'reporter:id,uuid,name,avatar'])
             ->where('status', $status)
             ->orderByDesc('created_at')
             ->paginate(20)

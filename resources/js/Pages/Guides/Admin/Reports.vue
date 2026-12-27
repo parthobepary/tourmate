@@ -2,6 +2,7 @@
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import Card from '@/Components/Card.vue';
 import PageHeader from '@/Components/PageHeader.vue';
+import ModerationNav from '@/Components/ModerationNav.vue';
 import { Head, router } from '@inertiajs/vue3';
 import { ref } from 'vue';
 
@@ -77,6 +78,8 @@ function resolve(report, status) {
 
         <div class="page-body">
             <div class="mx-auto max-w-4xl space-y-4 page-gutter">
+                <ModerationNav />
+
                 <div class="flex flex-wrap gap-2">
                     <button
                         v-for="option in statuses"

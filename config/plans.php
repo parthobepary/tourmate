@@ -33,6 +33,20 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Whether subscriptions are switched on
+    |--------------------------------------------------------------------------
+    |
+    | Off for now: every person gets the Premium plan, the pricing and
+    | subscription pages are not registered, and the menu hides the
+    | Subscription link. The billing code, tables and webhook are kept,
+    | so switching this back on brings the paid plans back unchanged.
+    |
+    */
+
+    'enabled' => (bool) env('SUBSCRIPTIONS_ENABLED', false),
+
+    /*
+    |--------------------------------------------------------------------------
     | The currency the plans are priced in
     |--------------------------------------------------------------------------
     |

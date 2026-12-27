@@ -74,7 +74,7 @@ class ChatController extends Controller
         ]);
 
         $query = $conversation->messages()
-            ->with('sender:id,name,avatar')
+            ->with('sender:id,uuid,name,avatar')
             ->with('attachments')
             ->orderBy('id');
 

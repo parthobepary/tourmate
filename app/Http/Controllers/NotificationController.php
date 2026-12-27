@@ -39,7 +39,7 @@ class NotificationController extends Controller
 
         $notifications = AppNotification::query()
             ->forUser($user)
-            ->with('actor:id,name,avatar')
+            ->with('actor:id,uuid,name,avatar')
             ->latest('id')
             ->paginate(20)
             ->withQueryString();
@@ -66,7 +66,7 @@ class NotificationController extends Controller
 
         $notifications = AppNotification::query()
             ->forUser($user)
-            ->with('actor:id,name,avatar')
+            ->with('actor:id,uuid,name,avatar')
             ->latest('id')
             ->limit(10)
             ->get()

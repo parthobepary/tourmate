@@ -90,7 +90,7 @@ class TripPlannerController extends Controller
             // Only real columns go in the column list — `initials` and
             // `avatar_url` are accessors, and naming them here would put
             // them in the SELECT.
-            ->select('id', 'name', 'email', 'avatar')
+            ->select('id', 'uuid', 'name', 'email', 'avatar')
             ->where('id', '!=', $tour->user_id)
             ->where(function ($query) use ($term): void {
                 $query->where('name', 'like', $term.'%')

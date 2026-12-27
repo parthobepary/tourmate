@@ -117,17 +117,17 @@ class TourPlanController extends Controller
         abort_unless($tour->isVisibleTo($user), 404);
 
         $tour->load([
-            'user:id,name,avatar,city,bio',
+            'user:id,uuid,name,avatar,city,bio',
             'photos',
-            'checklistItems.doneBy:id,name,avatar',
+            'checklistItems.doneBy:id,uuid,name,avatar',
             'itineraryDays.stops',
             'places',
             'accommodations.listing.provider',
-            'tasks.assignee:id,name,avatar',
-            'planners:id,name,avatar',
+            'tasks.assignee:id,uuid,name,avatar',
+            'planners:id,uuid,name,avatar',
             'polls.options',
             'polls.votes',
-            'polls.creator:id,name,avatar',
+            'polls.creator:id,uuid,name,avatar',
         ]);
 
         // Every interest on the trip, read once. The page needs the
@@ -162,7 +162,7 @@ class TourPlanController extends Controller
 
         $acceptedMembers = User::query()
             ->whereIn('id', $acceptedIds)
-            ->get(['id', 'name', 'avatar', 'city']);
+            ->get(['id', 'uuid', 'name', 'avatar', 'city']);
 
         $members = $acceptedMembers->map(fn (User $member): array => [
             ...$member->toSummaryArray(),
@@ -282,7 +282,7 @@ class TourPlanController extends Controller
         $myShare = LocationShare::query()
             ->where('tour_plan_id', $tour->id)
             ->where('user_id', $user->id)
-            ->with('recipients:id,name')
+            ->with('recipients:id,uuid,name')
             ->first();
 
         // The shares the reader has been chosen to see. Both the
@@ -292,7 +292,7 @@ class TourPlanController extends Controller
             ->active()
             ->where('tour_plan_id', $tour->id)
             ->whereHas('recipients', fn ($query) => $query->where('users.id', $user->id))
-            ->with('user:id,name,avatar')
+            ->with('user:id,uuid,name,avatar')
             ->orderByDesc('updated_at')
             ->get();
 
@@ -300,7 +300,7 @@ class TourPlanController extends Controller
         // the panel is for "who has said they are safe", not for when.
         $checkins = SafetyCheckin::query()
             ->where('tour_plan_id', $tour->id)
-            ->with('user:id,name,avatar')
+            ->with('user:id,uuid,name,avatar')
             ->orderByDesc('created_at')
             ->get()
             ->unique(fn (SafetyCheckin $checkin): int => $checkin->user_id)
@@ -321,7 +321,7 @@ class TourPlanController extends Controller
             // wrong — but the position is not, unless it was the
             // traveller who pressed the button.
             'alerts' => $tour->sosAlerts()
-                ->with(['user:id,name,avatar', 'recipients:id,name'])
+                ->with(['user:id,uuid,name,avatar', 'recipients:id,uuid,name'])
                 ->limit(20)
                 ->get()
                 ->map(fn (SosAlert $alert): array => $alert->toSummaryArray())

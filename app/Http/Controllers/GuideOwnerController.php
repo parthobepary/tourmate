@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\CheckPlanLimit;
+use App\Actions\Notify;
 use App\Models\GuideBookingRequest;
 use App\Models\GuideBookingRequestEvent;
 use App\Models\GuideProfile;
@@ -44,7 +46,59 @@ class GuideOwnerController extends Controller
                 ->map(fn (GuideProfile $guide): array => $guide->toOwnerArray())
                 ->values()
                 ->all(),
+            'languages' => GuideProfile::languageLabels(),
+            'applicant' => [
+                'name' => $request->user()->name,
+                'phone' => $request->user()->phone,
+            ],
         ]);
+    }
+
+    /**
+     * Apply to be a guide.
+     *
+     * Any signed-in person may ask to be listed. The listing is theirs
+     * from the start, but it is **not approved**: it waits in the
+     * moderators' Pending tab and is hidden from the search until one
+     * of them approves it. The person cannot approve it themselves.
+     */
+    public function store(Request $request, CheckPlanLimit $checkLimit, Notify $notify): RedirectResponse
+    {
+        $user = $request->user();
+
+        $current = GuideProfile::query()->where('user_id', $user->id)->count();
+        $limit = $checkLimit->check($user, 'guide_profiles', $current);
+
+        if (! $limit['allowed']) {
+            return back()->with('error', $limit['message']);
+        }
+
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:200'],
+            'bio' => ['required', 'string', 'min:30', 'max:3000'],
+            'destinations' => ['required', 'array', 'min:1', 'max:40'],
+            'destinations.*' => ['string', 'max:200'],
+            'languages' => ['nullable', 'array', 'max:14'],
+            'languages.*' => ['string', Rule::in(GuideProfile::LANGUAGES)],
+            'years_experience' => ['nullable', 'integer', 'min:0', 'max:80'],
+            'phone' => ['required', 'string', 'max:50'],
+        ]);
+
+        $guide = GuideProfile::query()->create([
+            ...$validated,
+            'user_id' => $user->id,
+            'email' => $user->email,
+            'slug' => $this->uniqueSlug($validated['name']),
+            'is_approved' => false,
+            'rate_verified' => false,
+        ]);
+
+        // A notification that fails must not lose the application.
+        rescue(fn () => $notify->guideApplied($guide), report: true);
+
+        return redirect()
+            ->route('guides.owner.show', $guide->slug)
+            ->with('status', 'Your guide application has been sent. A moderator will check it — meanwhile you can add your rate and services.');
     }
 
     /**
@@ -334,5 +388,23 @@ class GuideOwnerController extends Controller
 
         return (int) $min !== (int) $service->price_min
             || (int) $max !== (int) $service->price_max;
+    }
+
+    /**
+     * A slug no other guide has.
+     */
+    private function uniqueSlug(string $name): string
+    {
+        $base = str($name)->slug()->value() ?: 'guide';
+
+        $slug = $base;
+        $suffix = 2;
+
+        while (GuideProfile::query()->where('slug', $slug)->exists()) {
+            $slug = $base.'-'.$suffix;
+            $suffix++;
+        }
+
+        return $slug;
     }
 }

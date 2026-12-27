@@ -55,7 +55,7 @@ class UserFollowed implements ShouldBroadcastNow
             'type' => 'user.followed',
             'title' => 'Somebody followed you',
             'body' => $follower->name.' is now following you',
-            'url' => route('profile.show', $follower->id),
+            'url' => route('profile.show', $follower),
             'actor' => [
                 'id' => $follower->id,
                 'name' => $follower->name,

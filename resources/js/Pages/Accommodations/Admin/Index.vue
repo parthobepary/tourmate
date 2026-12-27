@@ -1,6 +1,7 @@
 <script setup>
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import PageHeader from '@/Components/PageHeader.vue';
+import ModerationNav from '@/Components/ModerationNav.vue';
 import EmptyState from '@/Components/EmptyState.vue';
 import { Head, router, usePage } from '@inertiajs/vue3';
 import { ref } from 'vue';
@@ -90,6 +91,8 @@ function submitVerify(listing) {
 
         <div class="page-body">
             <div class="mx-auto max-w-5xl space-y-5 page-gutter">
+                <ModerationNav />
+
                 <!-- The piles. -->
                 <div class="flex flex-wrap gap-2">
                     <button

@@ -1,4 +1,4 @@
-import { router } from '@inertiajs/vue3';
+import { router, usePage } from '@inertiajs/vue3';
 import { ref } from 'vue';
 
 // The state the top bar, the bottom bar and the menu share. It lives
@@ -39,8 +39,12 @@ export function shellSections(user) {
         { key: 'places', label: 'Places', icon: 'place', route: 'places.index', match: ['places.index', 'places.show'], tile: 'bg-rose-500' },
         { key: 'saved', label: 'Saved places', icon: 'saved', route: 'places.saved.list', match: ['places.saved.list'], tile: 'bg-violet-600' },
         { key: 'emergency', label: 'Emergency numbers', icon: 'emergency', route: 'emergency.index', match: ['emergency.*'], tile: 'bg-danger-600' },
-        { key: 'subscription', label: 'Subscription', icon: 'star', route: 'billing.subscription', match: ['billing.*', 'pricing.*'], tile: 'bg-amber-600' },
     ];
+
+    // The subscription page only exists while paid plans are switched on.
+    if (usePage().props.subscriptionsEnabled) {
+        sections.push({ key: 'subscription', label: 'Subscription', icon: 'star', route: 'billing.subscription', match: ['billing.*', 'pricing.*'], tile: 'bg-amber-600' });
+    }
 
     if (['moderator', 'admin'].includes(user?.role)) {
         sections.push({ key: 'moderation', label: 'Moderation', icon: 'shield', route: 'moderation.reports', match: ['moderation.*'], tile: 'bg-ink-muted' });

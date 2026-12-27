@@ -99,7 +99,7 @@ function formatAmount(value) {
                             <!-- The name is the link to the profile, so it
                                  needs a tap target a thumb can hit. -->
                             <Link
-                                :href="route('profile.show', traveller.id)"
+                                :href="route('profile.show', traveller.uuid)"
                                 class="inline-flex min-h-[2rem] items-center text-[17px] hover:underline"
                             >
                                 {{ traveller.name }}
@@ -171,7 +171,7 @@ function formatAmount(value) {
 
                 <div class="mt-auto pt-4">
                     <Link
-                        :href="route('profile.show', traveller.id)"
+                        :href="route('profile.show', traveller.uuid)"
                         class="btn w-full bg-brand-50 text-brand-700 hover:bg-brand-100"
                     >
                         View profile

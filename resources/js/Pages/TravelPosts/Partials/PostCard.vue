@@ -282,7 +282,7 @@ function blockAuthor() {
         <!-- The author, and the trip the post is about. -->
         <header class="flex items-start gap-2.5 px-4 pt-3">
             <Link
-                :href="route('profile.show', post.author?.id)"
+                :href="route('profile.show', post.author?.uuid)"
                 class="shrink-0"
             >
                 <UserAvatar
@@ -295,7 +295,7 @@ function blockAuthor() {
             <div class="min-w-0 flex-1">
                 <p class="text-[15px] leading-snug text-ink">
                     <Link
-                        :href="route('profile.show', post.author?.id)"
+                        :href="route('profile.show', post.author?.uuid)"
                         class="font-semibold hover:underline"
                     >{{ post.author?.name }}</Link>
 

@@ -44,7 +44,7 @@ class TripItineraryController extends Controller
         $tour->load([
             'itineraryDays.stops',
             'budgetEstimates',
-            'itineraryComments.user:id,name,avatar',
+            'itineraryComments.user:id,uuid,name,avatar',
         ]);
 
         // The group's actual spending, so the budget page can put the

@@ -51,7 +51,7 @@ const posted = computed(() => timeAgo(props.comment.created_at));
     <div>
         <div class="flex items-start gap-2">
             <Link
-                :href="route('profile.show', comment.author?.id)"
+                :href="route('profile.show', comment.author?.uuid)"
                 class="shrink-0"
             >
                 <UserAvatar
@@ -65,7 +65,7 @@ const posted = computed(() => timeAgo(props.comment.created_at));
             <div class="min-w-0 flex-1">
                 <div class="w-fit max-w-full rounded-2xl bg-surface-sunken px-3 py-2">
                     <Link
-                        :href="route('profile.show', comment.author?.id)"
+                        :href="route('profile.show', comment.author?.uuid)"
                         class="text-[13px] font-semibold text-ink hover:underline"
                     >
                         {{ comment.author?.name }}
@@ -100,7 +100,7 @@ const posted = computed(() => timeAgo(props.comment.created_at));
                 class="flex items-start gap-2"
             >
                 <Link
-                    :href="route('profile.show', entry.author?.id)"
+                    :href="route('profile.show', entry.author?.uuid)"
                     class="shrink-0"
                 >
                     <UserAvatar

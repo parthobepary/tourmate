@@ -47,7 +47,7 @@ class TripExpenseController extends Controller
 
         $expenses = TripExpense::query()
             ->where('tour_plan_id', $tour->id)
-            ->with(['payer:id,name,avatar', 'participants.user:id,name,avatar'])
+            ->with(['payer:id,uuid,name,avatar', 'participants.user:id,uuid,name,avatar'])
             ->when($filters['category'] !== null, fn ($query) => $query->where('category', $filters['category']))
             ->when($filters['payer'] !== null, fn ($query) => $query->where('user_id', $filters['payer']))
             ->when($filters['member'] !== null, fn ($query) => $query->whereHas(
@@ -84,7 +84,7 @@ class TripExpenseController extends Controller
         // because the expense list is filtered.
         $contributions = TripContribution::query()
             ->where('tour_plan_id', $tour->id)
-            ->with(['contributor:id,name,avatar', 'recorder:id,name,avatar'])
+            ->with(['contributor:id,uuid,name,avatar', 'recorder:id,uuid,name,avatar'])
             ->orderByDesc('paid_on')
             ->orderByDesc('id')
             ->get();
@@ -273,7 +273,7 @@ class TripExpenseController extends Controller
 
         $expenses = TripExpense::query()
             ->where('tour_plan_id', $tour->id)
-            ->with(['payer:id,name', 'participants.user:id,name'])
+            ->with(['payer:id,uuid,name', 'participants.user:id,uuid,name'])
             ->orderBy('spent_on')
             ->get();
 
@@ -303,7 +303,7 @@ class TripExpenseController extends Controller
         // that showed only the spending would be half a book.
         $contributions = TripContribution::query()
             ->where('tour_plan_id', $tour->id)
-            ->with(['contributor:id,name', 'recorder:id,name'])
+            ->with(['contributor:id,uuid,name', 'recorder:id,uuid,name'])
             ->orderBy('paid_on')
             ->get();
 

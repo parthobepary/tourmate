@@ -68,7 +68,7 @@ class SafetyCheckinController extends Controller
         // said they are safe", not the story of when they said it.
         $checkins = SafetyCheckin::query()
             ->where('tour_plan_id', $tour->id)
-            ->with('user:id,name,avatar')
+            ->with('user:id,uuid,name,avatar')
             ->orderByDesc('created_at')
             ->get()
             ->unique(fn (SafetyCheckin $checkin): int => $checkin->user_id)

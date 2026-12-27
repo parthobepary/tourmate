@@ -52,6 +52,10 @@ class GuideController extends Controller
             'destinations' => GuideSearchQuery::destinations(),
             'languages' => GuideProfile::languageLabels(),
             'specialities' => GuideProfile::specialityLabels(),
+            // Whether the reader already has a guide listing, so the
+            // header offers "My guide listing" rather than "Become a guide".
+            'hasGuideListing' => $request->user() !== null
+                && GuideProfile::query()->where('user_id', $request->user()->id)->exists(),
         ]);
     }
 

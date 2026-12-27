@@ -681,7 +681,7 @@ class TourPlan extends Model
     protected function forListing(Builder $query): void
     {
         $query->select(self::CARD_COLUMNS)
-            ->with('user:id,name,avatar')
+            ->with('user:id,uuid,name,avatar')
             // One grouped count for the whole page, rather than a query per
             // trip, so the card can show the seats left.
             ->withCount([

@@ -25,6 +25,16 @@ use App\Models\User;
 class GuideReviewPolicy
 {
     /**
+     * Who may see the moderation list of every review.
+     *
+     * Only a moderator.
+     */
+    public function viewAny(User $user): bool
+    {
+        return $user->isModerator();
+    }
+
+    /**
      * Who may see the review.
      */
     public function view(User $user, GuideReview $review): bool

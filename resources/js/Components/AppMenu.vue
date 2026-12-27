@@ -52,7 +52,7 @@ onBeforeUnmount(() => {
             <h2 class="px-1 pb-3 text-2xl font-bold text-ink md:hidden">Menu</h2>
 
             <Link
-                :href="route('profile.show', user.id)"
+                :href="route('profile.show', user.uuid)"
                 class="card flex items-center gap-3 p-3 transition-colors hover:bg-surface-sunken"
             >
                 <UserAvatar

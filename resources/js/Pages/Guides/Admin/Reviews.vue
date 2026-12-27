@@ -2,6 +2,7 @@
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import Card from '@/Components/Card.vue';
 import PageHeader from '@/Components/PageHeader.vue';
+import ModerationNav from '@/Components/ModerationNav.vue';
 import { Head, router } from '@inertiajs/vue3';
 import { ref } from 'vue';
 
@@ -53,6 +54,8 @@ function toggle(review) {
 
         <div class="page-body">
             <div class="mx-auto max-w-4xl space-y-4 page-gutter">
+                <ModerationNav />
+
                 <p
                     v-if="reviews.data.length === 0"
                     class="rounded-card border border-line bg-surface-card p-8 text-center text-sm text-ink-muted"

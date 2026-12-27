@@ -45,7 +45,7 @@ class TripDocumentController extends Controller
 
         $documents = TripDocument::query()
             ->where('tour_plan_id', $tour->id)
-            ->with(['uploader:id,name,avatar', 'grants'])
+            ->with(['uploader:id,uuid,name,avatar', 'grants'])
             ->orderByDesc('created_at')
             ->orderByDesc('id')
             ->get();

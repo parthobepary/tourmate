@@ -33,6 +33,11 @@ final class Entitlements
      */
     public static function planFor(User $user): string
     {
+        // Subscriptions are switched off: everybody gets full access.
+        if (! Plans::enabled()) {
+            return Plans::exists(Plans::PREMIUM) ? Plans::PREMIUM : Plans::DEFAULT;
+        }
+
         $subscription = self::subscriptionFor($user);
 
         if ($subscription === null || ! $subscription->isPaid()) {

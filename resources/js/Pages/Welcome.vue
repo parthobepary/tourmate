@@ -69,6 +69,7 @@ const hasTrips = computed(() => props.trips.length > 0);
                              can see what the plans are before they make
                              an account. -->
                         <Link
+                            v-if="$page.props.subscriptionsEnabled"
                             :href="route('pricing.index')"
                             class="inline-flex min-h-[2.5rem] items-center px-3 text-sm font-medium text-brand-700 hover:text-brand-800"
                         >

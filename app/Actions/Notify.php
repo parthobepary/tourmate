@@ -4,6 +4,7 @@ namespace App\Actions;
 
 use App\Events\NotificationCreated;
 use App\Models\AppNotification;
+use App\Models\GuideProfile;
 use App\Models\Interest;
 use App\Models\Message;
 use App\Models\PostComment;
@@ -217,7 +218,7 @@ class Notify
             type: 'user.followed',
             title: 'Somebody followed you',
             body: $follower->name.' is now following you',
-            url: route('profile.show', $follower->id),
+            url: route('profile.show', $follower),
             actor: $follower,
             subjectType: UserFollow::class,
             subjectId: $follow->id,
@@ -299,6 +300,74 @@ class Notify
             actor: $alert->user,
             subjectType: SosAlert::class,
             subjectId: $alert->id,
+        );
+
+        $this->announce($notification);
+
+        return $notification;
+    }
+
+    /**
+     * Somebody applied to be a guide.
+     *
+     * Every moderator is told, so the application does not sit in the
+     * Pending tab unnoticed. The applicant is not told — they know.
+     *
+     * @return list<AppNotification>
+     */
+    public function guideApplied(GuideProfile $guide): array
+    {
+        $applicant = $guide->owner;
+
+        $moderators = User::query()
+            ->whereIn('role', [User::ROLE_MODERATOR, User::ROLE_ADMIN])
+            ->get();
+
+        $made = $this->record->handleMany(
+            users: $moderators,
+            category: AppNotification::CATEGORY_GUIDES,
+            type: 'guide.applied',
+            title: 'A new guide application',
+            body: ($applicant?->name ?? $guide->name).' applied to be a guide',
+            url: route('moderation.guides.index', ['status' => 'pending']),
+            actor: $applicant,
+            subjectType: GuideProfile::class,
+            subjectId: $guide->id,
+        );
+
+        foreach ($made as $notification) {
+            $this->announce($notification);
+        }
+
+        return $made;
+    }
+
+    /**
+     * A moderator approved somebody's guide listing.
+     *
+     * The owner is told, with a link to their guide dashboard. The key
+     * carries the approval time, so a listing that is taken down and
+     * approved again tells them again.
+     */
+    public function guideApproved(GuideProfile $guide, User $moderator): ?AppNotification
+    {
+        $owner = $guide->owner;
+
+        if ($owner === null) {
+            return null;
+        }
+
+        $notification = $this->record->handle(
+            user: $owner,
+            category: AppNotification::CATEGORY_GUIDES,
+            type: 'guide.approved',
+            title: 'Your guide listing is approved',
+            body: $guide->name.' is now listed on the Guides page',
+            url: route('guides.owner.show', $guide->slug),
+            actor: $moderator,
+            subjectType: GuideProfile::class,
+            subjectId: $guide->id,
+            dedupeKey: 'guide.approved:'.$guide->id.':'.($guide->approved_at?->timestamp ?? time()),
         );
 
         $this->announce($notification);

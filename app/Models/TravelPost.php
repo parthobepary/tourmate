@@ -281,7 +281,7 @@ class TravelPost extends Model
     {
         $query->visibleTo($user)
             ->with([
-                'author:id,name,avatar',
+                'author:id,uuid,name,avatar',
                 'tourPlan:id,title,slug,destination',
             ])
             ->withCount([

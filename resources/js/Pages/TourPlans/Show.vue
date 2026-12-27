@@ -652,7 +652,7 @@ function withdraw() {
 
                         <div class="min-w-0">
                             <Link
-                                :href="route('profile.show', tour.planner.id)"
+                                :href="route('profile.show', tour.planner.uuid)"
                                 class="inline-block py-1 font-medium text-ink hover:text-brand-800 hover:underline"
                             >
                                 {{ tour.planner.name }}

@@ -119,7 +119,7 @@ class SosController extends Controller
         $this->authorize('participate', $tour);
 
         $alerts = $tour->sosAlerts()
-            ->with(['user:id,name,avatar', 'recipients:id,name'])
+            ->with(['user:id,uuid,name,avatar', 'recipients:id,uuid,name'])
             ->limit(20)
             ->get();
 

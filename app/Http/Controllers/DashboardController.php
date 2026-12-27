@@ -48,7 +48,7 @@ class DashboardController extends Controller
             // Only real columns go in the column list. `initials` is an
             // accessor, so naming it here would put it in the SELECT and
             // the database would reject it.
-            ->with('user:id,name,avatar')
+            ->with('user:id,uuid,name,avatar')
             ->with('tourPlan:id,title,slug')
             ->latest()
             ->limit(20)

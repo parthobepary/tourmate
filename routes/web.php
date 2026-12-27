@@ -49,7 +49,9 @@ Route::get('/', HomeController::class)->name('home');
 // The pricing page. Public, because a traveller deciding whether to
 // pay for the app must be able to see what the plans are before they
 // make an account.
-Route::get('/pricing', [BillingController::class, 'index'])->name('pricing.index');
+if (config('plans.enabled')) {
+    Route::get('/pricing', [BillingController::class, 'index'])->name('pricing.index');
+}
 
 /*
 |--------------------------------------------------------------------------
@@ -476,6 +478,10 @@ Route::middleware('auth')->group(function () {
     // that check is a moderator's job.
     Route::get('/my-guides', [GuideOwnerController::class, 'index'])
         ->name('guides.owner.index');
+    // Applying to be a guide. The listing starts unapproved.
+    Route::post('/my-guides', [GuideOwnerController::class, 'store'])
+        ->middleware('throttle:guide-requests')
+        ->name('guides.owner.store');
     Route::get('/my-guides/{guide}', [GuideOwnerController::class, 'show'])
         ->name('guides.owner.show');
     Route::patch('/my-guides/{guide}', [GuideOwnerController::class, 'update'])
@@ -657,7 +663,12 @@ Route::middleware('auth')->group(function () {
 // starts a trial — nothing is charged, and no paid access is unlocked
 // by the request. The paid access comes from the provider's verified
 // callback.
+// Not registered while subscriptions are switched off.
 Route::middleware('auth')->group(function () {
+    if (! config('plans.enabled')) {
+        return;
+    }
+
     Route::get('/billing/subscription', [BillingController::class, 'subscription'])
         ->name('billing.subscription');
     Route::post('/billing/subscribe', [BillingController::class, 'subscribe'])
@@ -689,6 +700,6 @@ Route::middleware('auth')->group(function () {
 });
 
 // Public profile. Declared after /profile so the literal route wins.
-Route::get('/profile/{user}', [ProfileController::class, 'show'])->name('profile.show');
+Route::get('/profile/{user:uuid}', [ProfileController::class, 'show'])->name('profile.show');
 
 require __DIR__.'/auth.php';

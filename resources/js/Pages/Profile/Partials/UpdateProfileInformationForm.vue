@@ -116,7 +116,7 @@ function submit() {
             </div>
 
             <Link
-                :href="route('profile.show', user.id)"
+                :href="route('profile.show', user.uuid)"
                 class="inline-flex min-h-[2.5rem] shrink-0 items-center rounded-lg px-3 text-sm font-medium text-brand-700 hover:bg-brand-50 hover:text-brand-800"
             >
                 View

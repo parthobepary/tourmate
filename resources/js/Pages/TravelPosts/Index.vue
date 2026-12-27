@@ -54,7 +54,7 @@ const firstName = computed(() => (page.props.auth?.user?.name ?? '').split(' ')[
             <!-- The composer. -->
             <div class="bg-surface-card px-4 pb-1 pt-3 shadow-card sm:rounded-card">
                 <div class="flex items-center gap-2 pb-3">
-                    <Link :href="route('profile.show', $page.props.auth.user.id)">
+                    <Link :href="route('profile.show', $page.props.auth.user.uuid)">
                         <UserAvatar
                             :url="$page.props.auth.user.avatar_url"
                             :initials="$page.props.auth.user.initials"

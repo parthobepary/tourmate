@@ -38,6 +38,15 @@ final class Plans
     public const DEFAULT = self::FREE;
 
     /**
+     * Whether subscriptions are switched on. When they are off, every
+     * person is on the Premium plan.
+     */
+    public static function enabled(): bool
+    {
+        return (bool) config('plans.enabled', false);
+    }
+
+    /**
      * Every plan, keyed by its key.
      *
      * @return array<string, array<string, mixed>>

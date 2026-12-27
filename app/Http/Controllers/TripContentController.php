@@ -124,7 +124,7 @@ class TripContentController extends Controller
      */
     private function broadcastChecklist(TourPlan $tour): void
     {
-        $tour->loadMissing('checklistItems.doneBy:id,name,avatar');
+        $tour->loadMissing('checklistItems.doneBy:id,uuid,name,avatar');
 
         (new BroadcastToRoom())->handle(new TripContentUpdated(
             $tour,
@@ -138,7 +138,7 @@ class TripContentController extends Controller
      */
     private function broadcastTasks(TourPlan $tour): void
     {
-        $tour->loadMissing('tasks.assignee:id,name,avatar');
+        $tour->loadMissing('tasks.assignee:id,uuid,name,avatar');
 
         (new BroadcastToRoom())->handle(new TripContentUpdated(
             $tour,

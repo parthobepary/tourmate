@@ -66,7 +66,7 @@ class InterestController extends Controller
                 // Only real columns go in the column list. `initials` is
                 // an accessor, so naming it here would put it in the
                 // SELECT and the database would reject it.
-                ->with('user:id,name,avatar,city')
+                ->with('user:id,uuid,name,avatar,city')
                 ->orderBy('created_at')
                 ->get()
                 ->map(fn (Interest $interest): array => [

@@ -33,6 +33,7 @@
              and fakes the HTTP, so it is unaffected. -->
         <env name="IMAGE_DRIVER" value="local"/>
         <env name="IMGBB_API_KEY" value=""/>
+        <env name="SUBSCRIPTIONS_ENABLED" value="true"/>
         <env name="DB_CONNECTION" value="sqlite"/>
         <env name="DB_DATABASE" value=":memory:"/>
         <env name="DB_URL" value=""/>

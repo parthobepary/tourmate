@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\Notify;
 use App\Models\GuideProfile;
 use App\Models\GuideReport;
 use App\Models\GuideReview;
@@ -80,7 +81,7 @@ class GuideAdminController extends Controller
         }
 
         $reports = GuideReport::query()
-            ->with(['guide:id,name,slug', 'reporter:id,name,avatar'])
+            ->with(['guide:id,name,slug', 'reporter:id,uuid,name,avatar'])
             ->where('status', $status)
             ->orderByDesc('created_at')
             ->paginate(20)
@@ -106,15 +107,23 @@ class GuideAdminController extends Controller
      * **This approves the listing, not the person.** The app does not
      * verify identity and does not run background checks.
      */
-    public function approve(Request $request, GuideProfile $guide): RedirectResponse
+    public function approve(Request $request, GuideProfile $guide, Notify $notify): RedirectResponse
     {
         $this->authorize('approve', $guide);
+
+        $wasApproved = $guide->isApproved();
 
         $guide->update([
             'is_approved' => true,
             'approved_by' => $request->user()->id,
             'approved_at' => now(),
         ]);
+
+        // Only a listing that was not approved before is news to its
+        // owner. A failed notification must not undo the approval.
+        if (! $wasApproved) {
+            rescue(fn () => $notify->guideApproved($guide, $request->user()), report: true);
+        }
 
         return back()->with('status', $guide->name.' is now listed.');
     }
@@ -221,7 +230,7 @@ class GuideAdminController extends Controller
         $this->authorize('viewAny', GuideReview::class);
 
         $reviews = GuideReview::query()
-            ->with(['guide:id,name,slug', 'author:id,name,avatar', 'request:id,status,travel_date'])
+            ->with(['guide:id,name,slug', 'author:id,uuid,name,avatar', 'request:id,status,travel_date'])
             ->orderByDesc('created_at')
             ->paginate(20)
             ->withQueryString();

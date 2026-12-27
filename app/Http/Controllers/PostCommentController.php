@@ -31,7 +31,7 @@ class PostCommentController extends Controller
 
         $comments = $post->comments()
             ->whereNull('parent_id')
-            ->with(['author:id,name,avatar', 'replies.author:id,name,avatar'])
+            ->with(['author:id,uuid,name,avatar', 'replies.author:id,uuid,name,avatar'])
             ->get();
 
         return Inertia::render('TravelPosts/Comments', [

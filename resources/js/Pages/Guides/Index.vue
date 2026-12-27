@@ -5,7 +5,7 @@ import PublicNav from '@/Components/PublicNav.vue';
 import GuideFilters from '@/Pages/Guides/Partials/GuideFilters.vue';
 import GuideCard from '@/Pages/Guides/Partials/GuideCard.vue';
 import EmptyState from '@/Components/EmptyState.vue';
-import { Head, router, usePage } from '@inertiajs/vue3';
+import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import { computed, reactive, ref } from 'vue';
 
 const props = defineProps({
@@ -24,6 +24,10 @@ const props = defineProps({
     languages: {
         type: Object,
         default: () => ({}),
+    },
+    hasGuideListing: {
+        type: Boolean,
+        default: false,
     },
     specialities: {
         type: Object,
@@ -94,7 +98,11 @@ function reset() {
                 title="Find a local guide"
                 description="Guides whose listing has been approved by a moderator. Ask one to show you around."
                 width="max-w-6xl"
-            />
+            >
+                <Link :href="route('guides.owner.index')" class="btn-primary">
+                    {{ hasGuideListing ? 'My guide listing' : 'Become a guide' }}
+                </Link>
+            </PageHeader>
         </template>
 
         <div class="page-body">
@@ -138,7 +146,11 @@ function reset() {
                 <PageHeader
                     title="Find a local guide"
                     description="Guides whose listing has been approved by a moderator. Ask one to show you around."
-                />
+                >
+                    <Link :href="route('login')" class="btn-primary">
+                        Become a guide
+                    </Link>
+                </PageHeader>
 
                 <GuideFilters
                     :filters="filters"

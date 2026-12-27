@@ -176,7 +176,7 @@ class LocationShareController extends Controller
             // The reader must be on the list. Being on the trip is
             // not enough.
             ->whereHas('recipients', fn ($query) => $query->where('users.id', $user->id))
-            ->with('user:id,name,avatar')
+            ->with('user:id,uuid,name,avatar')
             ->orderByDesc('updated_at')
             ->get();
 

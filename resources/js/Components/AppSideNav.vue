@@ -18,7 +18,7 @@ const sections = computed(() => shellSections(user.value));
         class="sticky top-14 hidden h-[calc(100dvh-3.5rem)] w-64 shrink-0 overflow-y-auto px-2 py-4 [scrollbar-width:thin] xl:block 2xl:w-80"
         aria-label="Shortcuts"
     >
-        <Link :href="route('profile.show', user.id)" class="menu-row">
+        <Link :href="route('profile.show', user.uuid)" class="menu-row">
             <UserAvatar
                 :url="user.avatar_url"
                 :initials="user.initials"

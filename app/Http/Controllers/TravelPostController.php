@@ -69,7 +69,7 @@ class TravelPostController extends Controller
         return TourPlan::query()
             ->visibleTo($user)
             ->open()
-            ->with('user:id,name,avatar')
+            ->with('user:id,uuid,name,avatar')
             ->orderBy('start_date')
             ->limit(8)
             ->get(['id', 'user_id', 'title', 'slug', 'destination', 'start_date', 'cover_image'])
@@ -134,7 +134,7 @@ class TravelPostController extends Controller
             ->whereNotIn('id', $user->followingIdsQuery())
             ->orderByDesc('id')
             ->limit(5)
-            ->get(['id', 'name', 'avatar', 'city'])
+            ->get(['id', 'uuid', 'name', 'avatar', 'city'])
             ->map(fn (User $traveller): array => [
                 ...$traveller->toSummaryArray(),
                 'city' => $traveller->city,
@@ -210,14 +210,14 @@ class TravelPostController extends Controller
         }
 
         $post->load([
-            'author:id,name,avatar,city',
+            'author:id,uuid,name,avatar,city',
             'tourPlan:id,title,slug,destination',
             'photos',
         ]);
 
         $comments = $post->comments()
             ->whereNull('parent_id')
-            ->with(['author:id,name,avatar', 'replies.author:id,name,avatar'])
+            ->with(['author:id,uuid,name,avatar', 'replies.author:id,uuid,name,avatar'])
             ->get();
 
         $user = $request->user();

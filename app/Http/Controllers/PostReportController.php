@@ -66,11 +66,11 @@ class PostReportController extends Controller
 
         $reports = PostReport::query()
             ->with([
-                'reporter:id,name,avatar',
-                'travelPost.author:id,name,avatar',
-                'postComment.author:id,name,avatar',
-                'reportedUser:id,name,avatar',
-                'tourPlan.user:id,name,avatar',
+                'reporter:id,uuid,name,avatar',
+                'travelPost.author:id,uuid,name,avatar',
+                'postComment.author:id,uuid,name,avatar',
+                'reportedUser:id,uuid,name,avatar',
+                'tourPlan.user:id,uuid,name,avatar',
             ])
             ->where('status', $status)
             ->orderByDesc('created_at')
