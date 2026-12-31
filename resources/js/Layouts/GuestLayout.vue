@@ -24,7 +24,7 @@ defineProps({
                     class="inline-flex items-center gap-2 text-4xl font-extrabold tracking-tight text-brand-600 lg:text-6xl"
                 >
                     <ApplicationLogo class="size-10 lg:size-14" />
-                    TourMate
+                    Pothik
                 </Link>
 
                 <p class="mx-auto mt-3 hidden max-w-md text-2xl leading-8 text-ink sm:block lg:mx-0">

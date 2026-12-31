@@ -213,7 +213,7 @@ function destroy() {
     </AuthenticatedLayout>
 
     <div v-else class="min-h-screen bg-surface-page">
-        <PublicNav wide />
+        <PublicNav />
 
         <div class="py-3 sm:py-5">
             <div class="mx-auto max-w-2xl space-y-2 sm:space-y-4 sm:px-4">

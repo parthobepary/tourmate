@@ -63,7 +63,7 @@ function search() {
         <div class="flex h-14 items-center justify-between px-3 md:hidden">
             <Link
                 :href="route('posts.index')"
-                aria-label="TourMate home"
+                aria-label="Pothik home"
             >
                 <AppLogo mark-only />
             </Link>
@@ -118,7 +118,7 @@ function search() {
             <div class="flex flex-1 items-center gap-2">
                 <Link
                     :href="route('posts.index')"
-                    aria-label="TourMate home"
+                    aria-label="Pothik home"
                 >
                     <AppLogo mark-only />
                 </Link>

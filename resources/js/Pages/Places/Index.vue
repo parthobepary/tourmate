@@ -53,12 +53,12 @@ function search() {
             <PageHeader
                 title="Find a place"
                 description="Search for somewhere to visit. Places a provider confirmed carry their position; places somebody wrote do not."
-                width="max-w-3xl"
+                width="max-w-6xl"
             />
         </template>
 
         <div class="page-body">
-            <div class="mx-auto max-w-3xl page-gutter space-y-6">
+            <div class="mx-auto max-w-6xl page-gutter space-y-6">
                 <!-- The search. -->
                 <form
                     class="rounded-lg border border-line bg-surface-card p-4"
@@ -142,7 +142,7 @@ function search() {
         <PublicNav />
 
         <div class="page-body">
-            <div class="mx-auto max-w-3xl page-gutter">
+            <div class="mx-auto max-w-6xl page-gutter">
                 <PageHeader
                     title="Find a place"
                     description="Search for somewhere to visit. Places a provider confirmed carry their position; places somebody wrote do not."

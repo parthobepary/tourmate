@@ -109,7 +109,7 @@ const limitLabels = {
     <Head title="Plans" />
 
     <div class="min-h-screen bg-surface-page">
-        <PublicNav wide />
+        <PublicNav />
 
         <div class="page-gutter page-body">
             <div class="mx-auto max-w-5xl">
@@ -117,7 +117,7 @@ const limitLabels = {
                     <h1 class="page-title">Plans</h1>
 
                     <p class="mt-3 text-sm leading-relaxed text-ink-muted">
-                        TourMate is free to use. Premium removes the limits on
+                        Pothik is free to use. Premium removes the limits on
                         the things a traveller who plans often runs out of —
                         trips, travellers, photos and the AI drafting your
                         itinerary.

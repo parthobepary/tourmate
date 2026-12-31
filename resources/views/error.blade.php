@@ -4,7 +4,7 @@
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
 
-        <title>{{ $status }} — {{ config('app.name', 'TourMate') }}</title>
+        <title>{{ $status }} — {{ config('app.name', 'Pothik') }}</title>
 
         <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 

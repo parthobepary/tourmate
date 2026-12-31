@@ -360,7 +360,7 @@ const hasOwner = computed(() => Boolean(props.guide.owner_id));
     </AuthenticatedLayout>
 
     <div v-else class="min-h-screen bg-surface-page">
-        <PublicNav wide />
+        <PublicNav />
 
         <div class="page-body">
             <div class="mx-auto max-w-5xl space-y-6 page-gutter">

@@ -113,7 +113,7 @@ const firstName = computed(() => (page.props.auth?.user?.name ?? '').split(' ')[
     </AuthenticatedLayout>
 
     <div v-else class="min-h-screen bg-surface-page">
-        <PublicNav wide />
+        <PublicNav />
 
         <div class="page-body">
             <div class="mx-auto max-w-[42.5rem] space-y-4 page-gutter">

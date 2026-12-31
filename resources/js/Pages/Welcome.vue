@@ -20,10 +20,10 @@ const hasTrips = computed(() => props.trips.length > 0);
 </script>
 
 <template>
-    <Head title="TourMate — find people to travel with" />
+    <Head title="Pothik — find people to travel with" />
 
     <div class="min-h-screen bg-surface-page">
-        <PublicNav wide />
+        <PublicNav />
 
         <main>
             <section class="mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:px-8 lg:py-20">

@@ -5,7 +5,7 @@
 | The plans
 |--------------------------------------------------------------------------
 |
-| What a person may do on TourMate, and what it costs.
+| What a person may do on Pothik, and what it costs.
 |
 | **The plans live in a config file, not in the database.** A plan is
 | not something a traveller creates, edits or deletes — it is part of

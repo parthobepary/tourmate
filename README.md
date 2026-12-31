@@ -1,4 +1,4 @@
-# TourMate
+# Pothik
 
 Find people to travel with. Someone posts a trip they are planning, interested travellers apply, the planner approves them, and everyone lands in a live group chat for that trip.
 

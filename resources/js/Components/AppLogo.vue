@@ -17,7 +17,7 @@ defineProps({
         </span>
 
         <span v-if="! markOnly" class="text-2xl font-extrabold tracking-tight text-brand-600">
-            TourMate
+            Pothik
         </span>
     </span>
 </template>

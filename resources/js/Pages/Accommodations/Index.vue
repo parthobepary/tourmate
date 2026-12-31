@@ -100,12 +100,12 @@ function reset() {
             <PageHeader
                 title="Find a place to stay"
                 description="Hotels, resorts, homestays and hostels. Prices are shown only once a moderator has checked them."
-                width="max-w-5xl"
+                width="max-w-6xl"
             />
         </template>
 
         <div class="page-body">
-            <div class="mx-auto max-w-5xl space-y-6 page-gutter">
+            <div class="mx-auto max-w-6xl space-y-6 page-gutter">
                 <!-- The search. -->
                 <form
                     class="rounded-card border border-line bg-surface-card p-4"
@@ -284,7 +284,7 @@ function reset() {
         <PublicNav />
 
         <div class="page-body">
-            <div class="mx-auto max-w-5xl space-y-6 page-gutter">
+            <div class="mx-auto max-w-6xl space-y-6 page-gutter">
                 <PageHeader
                     title="Find a place to stay"
                     description="Hotels, resorts, homestays and hostels. Prices are shown only once a moderator has checked them."

@@ -23,6 +23,10 @@
 
     html {
         -webkit-text-size-adjust: 100%;
+        /* The scrollbar's room is kept on a page too short to scroll, and
+           while a menu or dialog locks the scroll. Otherwise the whole
+           page, bars included, moves sideways between sections. */
+        scrollbar-gutter: stable;
     }
 
     body {

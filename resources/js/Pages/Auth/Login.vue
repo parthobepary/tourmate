@@ -99,7 +99,7 @@ const submit = () => {
         </form>
 
         <p class="mt-6 text-center text-sm text-ink-muted">
-            New to TourMate?
+            New to Pothik?
             <Link
                 :href="route('register')"
                 class="link-brand inline-flex min-h-[2rem] items-center"

@@ -77,7 +77,7 @@ const { query, hasFilters, apply, set, setNow, reset } = usePartnerFilters(
     </AuthenticatedLayout>
 
     <div v-else class="min-h-screen bg-surface-page">
-        <PublicNav wide />
+        <PublicNav />
 
         <div class="page-body">
             <div class="mx-auto max-w-6xl space-y-6 page-gutter">

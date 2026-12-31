@@ -1,12 +1,14 @@
 <template>
+    <!-- Pothik means traveller: a walker with a backpack and a staff. -->
     <svg viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-        <circle cx="24" cy="24" r="20" fill="none" stroke="currentColor" stroke-opacity="0.35" stroke-width="2" />
-        <!-- The north point is long and the south point short, so the mark
-             reads as a direction rather than a symmetric star. -->
-        <path d="M24 6 L29.5 24 L24 29.5 L18.5 24 Z" fill="currentColor" />
-        <path d="M24 42 L18.5 24 L24 18.5 L29.5 24 Z" fill="currentColor" fill-opacity="0.45" />
-        <path d="M6 24 L24 18.5 L24 29.5 Z" fill="currentColor" fill-opacity="0.45" />
-        <path d="M42 24 L24 29.5 L24 18.5 Z" fill="currentColor" fill-opacity="0.45" />
-        <circle cx="24" cy="24" r="2.5" fill="currentColor" />
+        <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M35.5 20 V43" stroke-width="2.5" stroke-opacity="0.55" />
+            <path d="M24.5 18.5 L23 29" stroke-width="6" />
+            <path d="M23 29 L28.5 34.5 L29.5 43" stroke-width="4.5" />
+            <path d="M23 29 L20 36.5 L14 42.5" stroke-width="4.5" />
+            <path d="M25 18.5 L29.5 24.5 L35.5 25" stroke-width="3.5" />
+        </g>
+        <rect x="12" y="15" width="7" height="13" rx="3" fill="currentColor" fill-opacity="0.55" transform="rotate(8 15.5 21.5)" />
+        <circle cx="26.5" cy="8.5" r="4.5" fill="currentColor" />
     </svg>
 </template>

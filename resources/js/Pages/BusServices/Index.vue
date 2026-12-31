@@ -171,12 +171,12 @@ const ordered = computed(() => {
             <PageHeader
                 title="Bus services"
                 description="Intercity services between the cities the trips run on, with a link to each operator's own booking site."
-                width="max-w-5xl"
+                width="max-w-6xl"
             />
         </template>
 
         <div class="page-body">
-            <div class="mx-auto max-w-5xl page-gutter">
+            <div class="mx-auto max-w-6xl page-gutter">
                 <BusBody
                     :query="query"
                     :terminals="terminals"
@@ -200,10 +200,10 @@ const ordered = computed(() => {
     </AuthenticatedLayout>
 
     <div v-else class="min-h-screen bg-surface-page">
-        <PublicNav wide />
+        <PublicNav />
 
         <div class="page-body">
-            <div class="mx-auto max-w-5xl page-gutter">
+            <div class="mx-auto max-w-6xl page-gutter">
                 <PageHeader
                     title="Bus services"
                     description="Intercity services between the cities the trips run on, with a link to each operator's own booking site."

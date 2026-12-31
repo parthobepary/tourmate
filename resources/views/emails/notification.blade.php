@@ -13,7 +13,7 @@
                     <tr>
                         <td style="padding:24px 24px 0 24px;">
                             <p style="margin:0;font-size:12px;font-weight:600;letter-spacing:0.05em;text-transform:uppercase;color:#57534e;">
-                                TourMate
+                                Pothik
                             </p>
 
                             <h1 style="margin:8px 0 0 0;font-size:18px;line-height:1.35;font-weight:700;color:#1c1917;">
@@ -34,7 +34,7 @@
                         <tr>
                             <td style="padding:20px 24px 0 24px;">
                                 <a href="{{ $url }}" style="display:inline-block;background-color:#ea580c;color:#ffffff;text-decoration:none;font-size:14px;font-weight:600;padding:11px 20px;border-radius:8px;">
-                                    Open TourMate
+                                    Open Pothik
                                 </a>
                             </td>
                         </tr>

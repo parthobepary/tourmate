@@ -6,14 +6,6 @@ import FlashMessage from '@/Components/FlashMessage.vue';
 import { Link, usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
 
-defineProps({
-    // The trip pages are wider than the default.
-    wide: {
-        type: Boolean,
-        default: false,
-    },
-});
-
 const links = [
     { route: 'posts.index', label: 'Feed' },
     { route: 'tours.index', label: 'Trips' },
@@ -50,9 +42,10 @@ const isLoggedIn = computed(() => Boolean(page.props.auth?.user));
         data-page-nav="guest"
     >
         <nav class="sticky top-0 z-sheet bg-surface-card shadow-bar">
+            <!-- One width on every page, whatever the width of the body, so
+                 the links do not move from one page to the next. -->
             <div
-                :class="wide ? 'max-w-6xl' : 'max-w-4xl'"
-                class="mx-auto flex h-14 items-center justify-between gap-3 px-3 sm:px-4 lg:px-6"
+                class="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-3 sm:px-4 lg:px-6"
             >
                 <Link href="/">
                     <AppLogo />
