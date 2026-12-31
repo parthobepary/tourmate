@@ -7,6 +7,7 @@ use App\Contracts\BillingProvider;
 use App\Models\AccommodationListing;
 use App\Models\GuideProfile;
 use App\Models\TourPlan;
+use App\Models\User;
 use App\Support\AnthropicClient;
 use App\Support\NearbyServiceProvider;
 use App\Support\PlaceProvider;
@@ -14,6 +15,7 @@ use App\Support\WeatherProvider;
 use Illuminate\Auth\Middleware\RedirectIfAuthenticated;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Vite;
@@ -69,6 +71,19 @@ class AppServiceProvider extends ServiceProvider
         // default looks for a route named "dashboard" and finds one, so
         // without this the three ways in disagree with each other.
         RedirectIfAuthenticated::redirectUsing(fn (): string => route('posts.index'));
+
+        // The moderator's pages that have no policy of their own.
+        Gate::define('moderate', fn (User $user): bool => $user->isModerator());
+
+        // Adding a place, a suggestion, a review, an order, a top-up, an
+        // ad or a message. Some of these need no account, so they are
+        // held to twenty an hour.
+        RateLimiter::for('community', fn (Request $request) => Limit::perHour(20)
+            ->by($request->user()?->id ?: $request->ip())
+            ->response(fn (Request $request, array $headers) => redirect()
+                ->back()
+                ->with('error', 'You are sending too many things at once. Try again later.')
+                ->withHeaders($headers)));
 
         // Trips are addressed by their slug in the URL, so /tours/sajek-hill-trek
         // resolves to the row whose slug is "sajek-hill-trek".

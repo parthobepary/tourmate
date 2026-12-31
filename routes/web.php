@@ -4,11 +4,14 @@ use App\Http\Controllers\AccommodationAdminController;
 use App\Http\Controllers\AccommodationController;
 use App\Http\Controllers\AccommodationProviderController;
 use App\Http\Controllers\AccommodationReportController;
+use App\Http\Controllers\AdController;
 use App\Http\Controllers\BillingController;
+use App\Http\Controllers\BlogController;
 use App\Http\Controllers\BusBookingController;
 use App\Http\Controllers\BusServiceController;
 use App\Http\Controllers\ChatController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\DestinationController;
 use App\Http\Controllers\EmergencyContactController;
 use App\Http\Controllers\EmergencyResourceController;
 use App\Http\Controllers\GuideAdminController;
@@ -26,6 +29,9 @@ use App\Http\Controllers\PostCommentController;
 use App\Http\Controllers\PostReportController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\SafetyCheckinController;
+use App\Http\Controllers\ShopController;
+use App\Http\Controllers\SiteModerationController;
+use App\Http\Controllers\SitePageController;
 use App\Http\Controllers\SocialController;
 use App\Http\Controllers\SosController;
 use App\Http\Controllers\TourPlanController;
@@ -40,6 +46,7 @@ use App\Http\Controllers\TripMapController;
 use App\Http\Controllers\TripOfflineController;
 use App\Http\Controllers\TripPlannerController;
 use App\Http\Controllers\TripPollController;
+use App\Http\Controllers\WalletController;
 use App\Http\Controllers\WeatherController;
 use Illuminate\Foundation\Http\Middleware\VerifyCsrfToken;
 use Illuminate\Support\Facades\Route;
@@ -701,5 +708,99 @@ Route::middleware('auth')->group(function () {
 
 // Public profile. Declared after /profile so the literal route wins.
 Route::get('/profile/{user:uuid}', [ProfileController::class, 'show'])->name('profile.show');
+
+// ---- Destinations, blog, shop and the pages about Pothik --------------
+//
+// Reading is public. Adding a destination, or something to one, needs no
+// account either, because the people who know a place best may not have
+// one; a moderator reads everything before it goes up.
+Route::get('/destinations', [DestinationController::class, 'index'])->name('destinations.index');
+// Declared before /destinations/{destination} so the literal path wins.
+Route::get('/destinations/create', [DestinationController::class, 'create'])->name('destinations.create');
+Route::post('/destinations', [DestinationController::class, 'store'])
+    ->middleware('throttle:community')
+    ->name('destinations.store');
+Route::get('/destinations/{destination:slug}', [DestinationController::class, 'show'])->name('destinations.show');
+Route::post('/destinations/{destination:slug}/suggestions', [DestinationController::class, 'storeSuggestion'])
+    ->middleware('throttle:community')
+    ->name('destinations.suggestions.store');
+
+Route::get('/blog', [BlogController::class, 'index'])->name('blog.index');
+Route::get('/blog/{post:slug}', [BlogController::class, 'show'])->name('blog.show');
+
+Route::get('/shop', [ShopController::class, 'index'])->name('shop.index');
+Route::get('/shop/{product:slug}', [ShopController::class, 'show'])->name('shop.show');
+
+Route::get('/about', [SitePageController::class, 'about'])->name('about');
+Route::get('/privacy-policy', [SitePageController::class, 'privacy'])->name('privacy');
+Route::get('/contact', [SitePageController::class, 'contact'])->name('contact');
+Route::post('/contact', [SitePageController::class, 'storeMessage'])
+    ->middleware('throttle:community')
+    ->name('contact.store');
+
+Route::middleware('auth')->group(function () {
+    Route::get('/my-destinations', [DestinationController::class, 'mine'])->name('destinations.mine');
+    Route::get('/destinations/{destination:slug}/edit', [DestinationController::class, 'edit'])->name('destinations.edit');
+    Route::patch('/destinations/{destination:slug}', [DestinationController::class, 'update'])->name('destinations.update');
+    Route::delete('/destinations/{destination:slug}', [DestinationController::class, 'destroy'])->name('destinations.destroy');
+    Route::post('/destinations/{destination:slug}/interest', [DestinationController::class, 'toggleInterest'])
+        ->middleware('throttle:likes')
+        ->name('destinations.interest');
+    Route::post('/destinations/{destination:slug}/reviews', [DestinationController::class, 'storeReview'])
+        ->middleware('throttle:community')
+        ->name('destinations.reviews.store');
+
+    // Listing a property for the first time.
+    Route::get('/my-accommodations/create', [AccommodationProviderController::class, 'create'])
+        ->name('accommodations.provider.create');
+    Route::post('/my-accommodations', [AccommodationProviderController::class, 'store'])
+        ->middleware('throttle:community')
+        ->name('accommodations.provider.store');
+
+    Route::post('/shop/{product:slug}/orders', [ShopController::class, 'order'])
+        ->middleware('throttle:community')
+        ->name('shop.order');
+    Route::get('/my-orders', [ShopController::class, 'orders'])->name('shop.orders');
+    Route::post('/my-orders/{order}/cancel', [ShopController::class, 'cancel'])->name('shop.orders.cancel');
+
+    Route::get('/wallet', [WalletController::class, 'index'])->name('wallet.index');
+    Route::get('/wallet/balance', [WalletController::class, 'balance'])->name('wallet.balance');
+    Route::post('/wallet/top-ups', [WalletController::class, 'topUp'])
+        ->middleware('throttle:community')
+        ->name('wallet.topup');
+
+    Route::get('/my-promotions', [AdController::class, 'index'])->name('promotions.index');
+    Route::post('/my-promotions', [AdController::class, 'store'])
+        ->middleware('throttle:community')
+        ->name('promotions.store');
+});
+
+// The moderator's side of all of the above.
+Route::middleware(['auth', 'can:moderate'])
+    ->prefix('moderation')
+    ->name('moderation.')
+    ->controller(SiteModerationController::class)
+    ->group(function () {
+        Route::get('/destinations', 'destinations')->name('destinations.index');
+        Route::patch('/destinations/{destination}', 'updateDestination')->name('destinations.update');
+        Route::patch('/suggestions/{suggestion}', 'updateSuggestion')->name('suggestions.update');
+
+        Route::get('/blog', 'blog')->name('blog.index');
+        Route::post('/blog', 'storePost')->name('blog.store');
+        Route::patch('/blog/{post}', 'updatePost')->name('blog.update');
+        Route::delete('/blog/{post}', 'destroyPost')->name('blog.destroy');
+
+        Route::get('/shop', 'shop')->name('shop.index');
+        Route::post('/products', 'storeProduct')->name('products.store');
+        Route::patch('/products/{product}', 'updateProduct')->name('products.update');
+        Route::patch('/orders/{order}', 'updateOrder')->name('orders.update');
+
+        Route::get('/wallet', 'wallet')->name('wallet.index');
+        Route::patch('/top-ups/{transaction}', 'updateTopUp')->name('topups.update');
+        Route::patch('/promotions/{ad}', 'updateAd')->name('promotions.update');
+
+        Route::get('/messages', 'messages')->name('messages.index');
+        Route::patch('/messages/{message}', 'updateMessage')->name('messages.update');
+    });
 
 require __DIR__.'/auth.php';

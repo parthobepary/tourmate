@@ -2,7 +2,7 @@
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import PageHeader from '@/Components/PageHeader.vue';
 import EmptyState from '@/Components/EmptyState.vue';
-import { Head } from '@inertiajs/vue3';
+import { Head, Link } from '@inertiajs/vue3';
 
 /**
  * The properties this account manages.
@@ -25,7 +25,11 @@ defineProps({
                 title="My properties"
                 description="The hotels, resorts and homestays you look after. You can change your details and your listings — a moderator checks them before travellers see them."
                 width="max-w-4xl"
-            />
+            >
+                <Link :href="route('accommodations.provider.create')" class="btn-primary">
+                    Add a property
+                </Link>
+            </PageHeader>
         </template>
 
         <div class="page-body">

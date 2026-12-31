@@ -1,8 +1,13 @@
 <script setup>
+import AppIcon from '@/Components/AppIcon.vue';
 import AppTopBar from '@/Components/AppTopBar.vue';
 import BottomTabBar from '@/Components/BottomTabBar.vue';
 import AppLogo from '@/Components/AppLogo.vue';
+import Dropdown from '@/Components/Dropdown.vue';
+import DropdownLink from '@/Components/DropdownLink.vue';
 import FlashMessage from '@/Components/FlashMessage.vue';
+import LanguageSwitch from '@/Components/LanguageSwitch.vue';
+import { useLocale } from '@/Composables/useLocale';
 import { Link, usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
 
@@ -15,6 +20,18 @@ const links = [
     { route: 'places.index', label: 'Places' },
     { route: 'buses.index', label: 'Buses' },
 ];
+
+// The rest, under "More" on a wide screen.
+const moreLinks = [
+    { route: 'destinations.index', label: 'Destinations' },
+    { route: 'blog.index', label: 'Blog' },
+    { route: 'shop.index', label: 'Shop' },
+    { route: 'about', label: 'About' },
+    { route: 'contact', label: 'Contact' },
+    { route: 'privacy', label: 'Privacy policy' },
+];
+
+const { t } = useLocale();
 
 const page = usePage();
 const isLoggedIn = computed(() => Boolean(page.props.auth?.user));
@@ -59,15 +76,42 @@ const isLoggedIn = computed(() => Boolean(page.props.auth?.user));
                         class="hidden min-h-[2.5rem] items-center rounded-lg px-3 font-semibold transition-colors lg:inline-flex"
                         :class="route().current(link.route) ? 'bg-brand-50 text-brand-700' : 'text-ink-muted hover:bg-surface-sunken'"
                     >
-                        {{ link.label }}
+                        {{ t(link.label) }}
                     </Link>
 
+                    <Dropdown class="hidden lg:block">
+                        <template #trigger>
+                            <button
+                                type="button"
+                                class="inline-flex min-h-[2.5rem] items-center gap-1 rounded-lg px-3 font-semibold transition-colors"
+                                :class="moreLinks.some((link) => route().current(link.route)) ? 'bg-brand-50 text-brand-700' : 'text-ink-muted hover:bg-surface-sunken'"
+                            >
+                                {{ t('More') }}
+                                <AppIcon name="down" class="!size-3.5" />
+                            </button>
+                        </template>
+
+                        <template #content>
+                            <DropdownLink v-for="link in moreLinks" :key="link.route" :href="route(link.route)">
+                                {{ t(link.label) }}
+                            </DropdownLink>
+
+                            <div class="mt-1 border-t border-line px-4 py-2 xl:hidden">
+                                <LanguageSwitch />
+                            </div>
+                        </template>
+                    </Dropdown>
+
+                    <!-- Between these widths the bar is full, and the
+                         switch is under "More" instead. -->
+                    <LanguageSwitch class="lg:hidden xl:inline-flex" />
+
                     <Link :href="route('login')" class="btn-primary">
-                        Log in
+                        {{ t('Log in') }}
                     </Link>
 
                     <Link :href="route('register')" class="btn-secondary hidden sm:inline-flex">
-                        Sign up
+                        {{ t('Sign up') }}
                     </Link>
                 </div>
             </div>
@@ -76,13 +120,13 @@ const isLoggedIn = computed(() => Boolean(page.props.auth?.user));
                  sideways. -->
             <div class="scroll-hidden flex gap-1 overflow-x-auto px-3 pb-2 lg:hidden">
                 <Link
-                    v-for="link in links"
+                    v-for="link in [...links, ...moreLinks]"
                     :key="link.route"
                     :href="route(link.route)"
                     class="inline-flex min-h-[2.25rem] shrink-0 items-center rounded-full px-3.5 text-sm font-semibold"
                     :class="route().current(link.route) ? 'bg-brand-50 text-brand-700' : 'bg-surface-sunken text-ink'"
                 >
-                    {{ link.label }}
+                    {{ t(link.label) }}
                 </Link>
             </div>
         </nav>

@@ -1,9 +1,11 @@
 <script setup>
 import AppIcon from '@/Components/AppIcon.vue';
+import LanguageSwitch from '@/Components/LanguageSwitch.vue';
 import UserAvatar from '@/Components/UserAvatar.vue';
-import { shellSections, useShell } from '@/Composables/useShell';
+import { useLocale } from '@/Composables/useLocale';
+import { contributionLinks, shellSections, useShell } from '@/Composables/useShell';
 import { Link, usePage } from '@inertiajs/vue3';
-import { computed, onBeforeUnmount, onMounted, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
 /**
  * The menu: every section of the app and the account's own links.
@@ -12,6 +14,10 @@ import { computed, onBeforeUnmount, onMounted, watch } from 'vue';
  * is a panel under the avatar.
  */
 const { menuOpen } = useShell();
+const { t, money } = useLocale();
+
+// Asked for when the menu opens rather than on every page.
+const balance = ref(null);
 
 const page = usePage();
 const user = computed(() => page.props.auth.user);
@@ -26,6 +32,13 @@ function onKeydown(event) {
 // The page behind must not scroll while the menu is open over it.
 watch(menuOpen, (open) => {
     document.body.style.overflow = open ? 'hidden' : '';
+
+    if (open) {
+        // Without an answer the menu shows no amount.
+        window.axios.get(route('wallet.balance'))
+            .then(({ data }) => { balance.value = data.balance; })
+            .catch(() => { balance.value = null; });
+    }
 });
 
 onMounted(() => document.addEventListener('keydown', onKeydown));
@@ -83,23 +96,49 @@ onBeforeUnmount(() => {
                         <AppIcon :name="section.icon" class="!size-[1.1rem]" />
                     </span>
 
-                    <span class="text-[15px] font-medium leading-tight text-ink">{{ section.label }}</span>
+                    <span class="text-[15px] font-medium leading-tight text-ink">{{ t(section.label) }}</span>
                 </Link>
             </div>
 
             <div class="mt-3 border-t border-line-strong pt-2 md:border-line">
+                <Link
+                    v-for="link in contributionLinks"
+                    :key="link.route"
+                    :href="route(link.route)"
+                    class="menu-row"
+                >
+                    <span class="flex size-9 items-center justify-center rounded-full bg-line">
+                        <AppIcon :name="link.icon" class="!size-5" />
+                    </span>
+                    {{ t(link.label) }}
+
+                    <span
+                        v-if="link.route === 'wallet.index' && balance !== null"
+                        class="ml-auto text-sm font-semibold text-brand-700"
+                    >
+                        {{ money(balance) }}
+                    </span>
+                </Link>
+            </div>
+
+            <div class="mt-3 border-t border-line-strong pt-2 md:border-line">
+                <div class="flex items-center justify-between px-2 py-1.5">
+                    <span class="text-[15px] font-medium text-ink">{{ t('Language') }}</span>
+                    <LanguageSwitch />
+                </div>
+
                 <Link :href="route('profile.edit')" class="menu-row">
                     <span class="flex size-9 items-center justify-center rounded-full bg-line">
                         <AppIcon name="settings" class="!size-5" />
                     </span>
-                    Settings
+                    {{ t('Settings') }}
                 </Link>
 
                 <Link :href="route('notifications.preferences')" class="menu-row">
                     <span class="flex size-9 items-center justify-center rounded-full bg-line">
                         <AppIcon name="bell" class="!size-5" />
                     </span>
-                    Notification settings
+                    {{ t('Notification settings') }}
                 </Link>
 
                 <Link
@@ -111,7 +150,7 @@ onBeforeUnmount(() => {
                     <span class="flex size-9 items-center justify-center rounded-full bg-line">
                         <AppIcon name="logout" class="!size-5" />
                     </span>
-                    Log out
+                    {{ t('Log out') }}
                 </Link>
             </div>
         </div>

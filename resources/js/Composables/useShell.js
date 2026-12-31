@@ -37,6 +37,9 @@ export function shellSections(user) {
         { key: 'stay', label: 'Stay', icon: 'stay', route: 'accommodations.index', match: ['accommodations.*'], tile: 'bg-pink-500' },
         { key: 'buses', label: 'Buses', icon: 'bus', route: 'buses.index', match: ['buses.*'], tile: 'bg-teal-500' },
         { key: 'places', label: 'Places', icon: 'place', route: 'places.index', match: ['places.index', 'places.show'], tile: 'bg-rose-500' },
+        { key: 'destinations', label: 'Destinations', icon: 'globe', route: 'destinations.index', match: ['destinations.*'], tile: 'bg-emerald-600' },
+        { key: 'blog', label: 'Blog', icon: 'book', route: 'blog.index', match: ['blog.*'], tile: 'bg-sky-600' },
+        { key: 'shop', label: 'Shop', icon: 'cart', route: 'shop.index', match: ['shop.*'], tile: 'bg-pink-600' },
         { key: 'saved', label: 'Saved places', icon: 'saved', route: 'places.saved.list', match: ['places.saved.list'], tile: 'bg-violet-600' },
         { key: 'emergency', label: 'Emergency numbers', icon: 'emergency', route: 'emergency.index', match: ['emergency.*'], tile: 'bg-danger-600' },
     ];
@@ -52,6 +55,20 @@ export function shellSections(user) {
 
     return sections;
 }
+
+/**
+ * What a person adds to Pothik and pays for, under the sections in the
+ * menu.
+ */
+export const contributionLinks = [
+    { label: 'My places', icon: 'place', route: 'destinations.mine' },
+    { label: 'Add a place', icon: 'plus', route: 'destinations.create' },
+    { label: 'Add a guide', icon: 'guide', route: 'guides.owner.index' },
+    { label: 'Add a hotel', icon: 'stay', route: 'accommodations.provider.create' },
+    { label: 'My orders', icon: 'cart', route: 'shop.orders' },
+    { label: 'My wallet', icon: 'wallet', route: 'wallet.index' },
+    { label: 'Submit an ad', icon: 'megaphone', route: 'promotions.index' },
+];
 
 /**
  * Whether a section is the one that is open.

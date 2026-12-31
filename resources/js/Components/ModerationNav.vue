@@ -12,6 +12,11 @@ const sections = [
     { label: 'Guide reviews', route: 'moderation.guide-reviews.index' },
     { label: 'Stays', route: 'moderation.accommodations.index' },
     { label: 'Stay reports', route: 'moderation.accommodation-reports.index' },
+    { label: 'Destinations', route: 'moderation.destinations.index' },
+    { label: 'Blog', route: 'moderation.blog.index' },
+    { label: 'Shop', route: 'moderation.shop.index' },
+    { label: 'Wallet and ads', route: 'moderation.wallet.index' },
+    { label: 'Messages', route: 'moderation.messages.index' },
 ];
 </script>
 

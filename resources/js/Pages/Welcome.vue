@@ -1,6 +1,8 @@
 <script setup>
 import EmptyState from '@/Components/EmptyState.vue';
+import HomeCommunity from '@/Components/HomeCommunity.vue';
 import PublicNav from '@/Components/PublicNav.vue';
+import SiteFooter from '@/Components/SiteFooter.vue';
 import TourPlanCard from '@/Pages/TourPlans/Partials/TourPlanCard.vue';
 import { Head, Link } from '@inertiajs/vue3';
 import { computed } from 'vue';
@@ -14,6 +16,10 @@ const props = defineProps({
         type: Boolean,
         default: false,
     },
+    featured: { type: Array, default: () => [] },
+    popular: { type: Array, default: () => [] },
+    blogPosts: { type: Array, default: () => [] },
+    ad: { type: Object, default: null },
 });
 
 const hasTrips = computed(() => props.trips.length > 0);
@@ -126,6 +132,15 @@ const hasTrips = computed(() => props.trips.length > 0);
                     </EmptyState>
                 </div>
             </section>
+
+            <HomeCommunity
+                :featured="featured"
+                :popular="popular"
+                :blog-posts="blogPosts"
+                :promo="ad"
+            />
         </main>
+
+        <SiteFooter />
     </div>
 </template>

@@ -1,6 +1,7 @@
 <script setup>
 import AppIcon from '@/Components/AppIcon.vue';
 import UserAvatar from '@/Components/UserAvatar.vue';
+import { useLocale } from '@/Composables/useLocale';
 import { isCurrent, shellSections } from '@/Composables/useShell';
 import { Link, usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
@@ -8,6 +9,7 @@ import { computed } from 'vue';
 /**
  * The shortcuts down the left of a wide screen.
  */
+const { t } = useLocale();
 const page = usePage();
 const user = computed(() => page.props.auth.user);
 const sections = computed(() => shellSections(user.value));
@@ -44,7 +46,7 @@ const sections = computed(() => shellSections(user.value));
             >
                 <AppIcon :name="section.icon" class="!size-[1.1rem]" />
             </span>
-            {{ section.label }}
+            {{ t(section.label) }}
         </Link>
     </nav>
 </template>

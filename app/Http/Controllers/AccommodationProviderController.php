@@ -5,8 +5,11 @@ namespace App\Http\Controllers;
 use App\Actions\CheckPlanLimit;
 use App\Models\AccommodationListing;
 use App\Models\AccommodationProvider;
+use App\Support\Money;
+use App\Support\UniqueSlug;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
@@ -40,6 +43,76 @@ class AccommodationProviderController extends Controller
         return Inertia::render('Accommodations/Provider/Index', [
             'providers' => $providers,
         ]);
+    }
+
+    /**
+     * The form for listing a first property.
+     */
+    public function create(): Response
+    {
+        return Inertia::render('Accommodations/Provider/Create', [
+            'types' => AccommodationListing::typeLabels(),
+            'amenities' => AccommodationListing::amenityLabels(),
+        ]);
+    }
+
+    /**
+     * List a property: the account behind it and the listing, together.
+     *
+     * Both start unchecked, the same as a listing added later.
+     */
+    public function store(Request $request, CheckPlanLimit $checkLimit): RedirectResponse
+    {
+        $user = $request->user();
+
+        $listings = AccommodationListing::query()
+            ->whereHas('provider', fn ($query) => $query->where('user_id', $user->id))
+            ->count();
+
+        if (! $checkLimit->allows($user, 'accommodation_listings', $listings)) {
+            return back()->with('error', $checkLimit->message($user, 'accommodation_listings', $listings));
+        }
+
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:200'],
+            'type' => ['required', 'string', Rule::in(AccommodationListing::TYPES)],
+            'description' => ['nullable', 'string', 'max:2000'],
+            'phone' => ['required', 'string', 'max:40'],
+            'website' => ['nullable', 'url:http,https', 'max:250'],
+            'address' => ['nullable', 'string', 'max:250'],
+            'locality' => ['nullable', 'string', 'max:200'],
+            'destination' => ['required', 'string', 'max:200'],
+            'capacity' => ['nullable', 'integer', 'min:1', 'max:1000'],
+            'amenities' => ['nullable', 'array'],
+            'amenities.*' => ['string', Rule::in(AccommodationListing::AMENITIES)],
+        ]);
+
+        $provider = DB::transaction(function () use ($user, $validated): AccommodationProvider {
+            $shared = Arr::only($validated, ['name', 'address', 'locality', 'destination']);
+
+            $provider = AccommodationProvider::query()->create([
+                ...$shared,
+                'phone' => $validated['phone'],
+                'website' => $validated['website'] ?? null,
+                'slug' => UniqueSlug::for(AccommodationProvider::class, $validated['name'], 'property'),
+                'user_id' => $user->id,
+                'is_verified' => false,
+            ]);
+
+            $provider->listings()->create([
+                ...$shared,
+                ...Arr::only($validated, ['type', 'description', 'capacity', 'amenities']),
+                'slug' => $this->uniqueSlug($validated['name']),
+                'price_verified' => false,
+                'is_approved' => false,
+            ]);
+
+            return $provider;
+        });
+
+        return redirect()
+            ->route('accommodations.provider.show', $provider->id)
+            ->with('status', $provider->name.' has been added. A moderator will check it before it appears.');
     }
 
     /**
@@ -90,7 +163,7 @@ class AccommodationProviderController extends Controller
             'amenities.*' => ['string', Rule::in(AccommodationListing::AMENITIES)],
             'price_min' => ['nullable', 'integer', 'min:0'],
             'price_max' => ['nullable', 'integer', 'min:0', 'gte:price_min'],
-            'currency' => ['nullable', 'string', 'size:3', Rule::in(\App\Support\Money::currencies())],
+            'currency' => ['nullable', 'string', 'size:3', Rule::in(Money::currencies())],
             'booking_url' => ['nullable', 'url', 'max:500'],
         ]);
 
@@ -144,7 +217,7 @@ class AccommodationProviderController extends Controller
             'amenities.*' => ['string', Rule::in(AccommodationListing::AMENITIES)],
             'price_min' => ['nullable', 'integer', 'min:0'],
             'price_max' => ['nullable', 'integer', 'min:0', 'gte:price_min'],
-            'currency' => ['nullable', 'string', 'size:3', Rule::in(\App\Support\Money::currencies())],
+            'currency' => ['nullable', 'string', 'size:3', Rule::in(Money::currencies())],
             'booking_url' => ['nullable', 'url', 'max:500'],
         ]);
 
